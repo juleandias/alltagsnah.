@@ -13,20 +13,23 @@ import {
 } from '@/components/ui/select';
 import { EmptyState, ErrorNotice, LoadingBlock } from '@/components/feedback';
 import { fetchCategories } from '@/lib/queries';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, MATCHING_STATUS, SOURCE_LABELS } from '@/lib/format';
 import { supabase } from '@/lib/supabase';
-import type { ServiceCategory } from '@/lib/types';
+import type { RequestSource, ServiceCategory } from '@/lib/types';
+import { AIRequestCompletionForm } from '@/components/admin/ai-request-completion-form';
 
 type ReviewRow = {
   id: string;
   created_at: string;
-  source: 'api' | 'voice';
+  source: string;
   postal_code: string;
   city: string;
   preferred_date: string | null;
   summary: string;
   suggested_category: string;
   confidence: number | null;
+  confirmation_status: string;
+  matching_status: string;
 };
 
 type AIExtraction = {
@@ -49,6 +52,24 @@ type ReviewDetail = {
   confirmation_status: string;
   matching_status: string;
   source: string;
+  recipient_id: string | null;
+  requester_relationship: string | null;
+  requester_name: string | null;
+  requester_phone: string | null;
+  recipient_name: string | null;
+  birth_year: number | null;
+  street: string | null;
+  recipient_postal_code: string | null;
+  recipient_city: string | null;
+  recipient_phone: string | null;
+  care_level: string | null;
+  recipient_notes: string | null;
+  preferred_date: string | null;
+  time_from: string | null;
+  time_to: string | null;
+  duration_minutes: number | null;
+  frequency: string | null;
+  category_id: string | null;
 };
 
 export function AIRequestReview() {
@@ -76,21 +97,6 @@ export function AIRequestReview() {
     const result = data as ReviewRow[];
     setRows(result);
 
-    setSelected((previous) => {
-      const next = { ...previous };
-
-      for (const row of result) {
-        if (next[row.id]) continue;
-
-        const suggested = categories.find(
-          (category) => category.name.toLowerCase() === row.suggested_category?.toLowerCase()
-        );
-
-        if (suggested) next[row.id] = suggested.id;
-      }
-
-      return next;
-    });
   }, [categories]);
 
   useEffect(() => {
@@ -134,21 +140,6 @@ export function AIRequestReview() {
       const result = data as ReviewRow[];
       setRows(result);
 
-      setSelected((previous) => {
-        const next = { ...previous };
-
-        for (const row of result) {
-          if (next[row.id]) continue;
-
-          const suggested = categories.find(
-            (category) => category.name.toLowerCase() === row.suggested_category?.toLowerCase()
-          );
-
-          if (suggested) next[row.id] = suggested.id;
-        }
-
-        return next;
-      });
     };
 
     void loadQueue();
@@ -182,6 +173,29 @@ export function AIRequestReview() {
 
     setDetails((previous) => ({ ...previous, [id]: detail }));
     setExpanded(id);
+  };
+
+  const refreshDetail = async (id: string) => {
+    setLoadingDetail(id);
+
+    const { data, error } = await supabase.rpc('admin_get_ai_care_request', {
+      p_request: id,
+    });
+
+    setLoadingDetail(null);
+
+    if (error || !Array.isArray(data) || !data[0]) {
+      console.error('AI request detail refresh failed', error);
+      toast.error('Die gespeicherten Angaben konnten nicht neu geladen werden.');
+      return;
+    }
+
+    setDetails((previous) => ({
+      ...previous,
+      [id]: data[0] as ReviewDetail,
+    }));
+
+    await load();
   };
 
   const approve = async (row: ReviewRow) => {
@@ -241,7 +255,7 @@ export function AIRequestReview() {
             KI-Prüfwarteschlange
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Neue API- und Voice-Anfragen prüfen und vor dem Matching freigeben.
+            Alle eingegangenen Anfragen mit KI-Analyse – unabhängig von Quelle und Status.
           </p>
         </div>
 
@@ -259,13 +273,36 @@ export function AIRequestReview() {
         <EmptyState
           icon={CheckCircle2}
           title="Keine offenen KI-Anfragen"
-          text="Aktuell warten keine analysierten API- oder Voice-Anfragen auf Freigabe."
+          text="Aktuell gibt es keine Anfragen mit gespeicherter KI-Analyse."
         />
       ) : (
         <ul className="space-y-3">
           {rows.map((row) => {
             const confidence = row.confidence;
             const isExpanded = expanded === row.id;
+            const detail = details[row.id];
+            const canProcess =
+              (row.source === 'api' || row.source === 'voice') &&
+              row.confirmation_status === 'pending' &&
+              row.matching_status === 'unmatched';
+
+            const isComplete = Boolean(
+              detail?.recipient_id &&
+              detail.requester_relationship &&
+              detail.requester_name?.trim() &&
+              detail.requester_phone?.trim() &&
+              detail.recipient_name?.trim() &&
+              detail.street?.trim() &&
+              detail.recipient_postal_code?.trim() &&
+              detail.recipient_city?.trim() &&
+              detail.recipient_phone?.trim() &&
+              detail.description?.trim() &&
+              detail.preferred_date &&
+              detail.time_from &&
+              detail.time_to &&
+              detail.duration_minutes &&
+              detail.frequency
+            );
 
             return (
               <li key={row.id} className="rounded-2xl border bg-white p-5">
@@ -273,10 +310,20 @@ export function AIRequestReview() {
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold">
-                        {row.source === 'voice' ? 'Voice' : 'API'}
+                        {SOURCE_LABELS[row.source as RequestSource] ?? row.source}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {formatDateTime(row.created_at)}
+                      </span>
+                      <span className="rounded-full bg-muted px-3 py-1 text-xs">
+                        Bestätigung: {{
+                          pending: 'Ausstehend',
+                          confirmed: 'Bestätigt',
+                          declined: 'Abgelehnt',
+                        }[row.confirmation_status] ?? row.confirmation_status}
+                      </span>
+                      <span className="rounded-full bg-muted px-3 py-1 text-xs">
+                        Vermittlung: {MATCHING_STATUS[row.matching_status as keyof typeof MATCHING_STATUS]?.label ?? row.matching_status}
                       </span>
                     </div>
 
@@ -346,7 +393,7 @@ export function AIRequestReview() {
                       <div>
                         <h3 className="font-bold">Erkannte Anforderungen</h3>
                         <ul className="list-inside list-disc text-sm">
-                          {details[row.id].ai_extraction.requirements_detected.map((item, index) => (
+                          {details[row.id].ai_extraction.requirements_detected?.map((item, index) => (
                             <li key={index}>{item}</li>
                           ))}
                         </ul>
@@ -368,7 +415,7 @@ export function AIRequestReview() {
                       <div>
                         <h3 className="font-bold">Fehlende Informationen</h3>
                         <ul className="list-inside list-disc text-sm">
-                          {details[row.id].ai_extraction.missing_information.map((item, index) => (
+                          {details[row.id].ai_extraction.missing_information?.map((item, index) => (
                             <li key={index}>{item}</li>
                           ))}
                         </ul>
@@ -379,7 +426,7 @@ export function AIRequestReview() {
                       <div>
                         <h3 className="font-bold">Vorgeschlagene Rückfragen</h3>
                         <ul className="list-inside list-disc text-sm">
-                          {details[row.id].ai_extraction.suggested_questions.map((item, index) => (
+                          {details[row.id].ai_extraction.suggested_questions?.map((item, index) => (
                             <li key={index}>{item}</li>
                           ))}
                         </ul>
@@ -390,7 +437,7 @@ export function AIRequestReview() {
                       <div>
                         <h3 className="font-bold">Matching-Hinweise</h3>
                         <ul className="list-inside list-disc text-sm">
-                          {details[row.id].ai_extraction.matching_hints.map((item, index) => (
+                          {details[row.id].ai_extraction.matching_hints?.map((item, index) => (
                             <li key={index}>{item}</li>
                           ))}
                         </ul>
@@ -399,6 +446,25 @@ export function AIRequestReview() {
                   </div>
                 )}
 
+                {isExpanded && detail && canProcess && (
+                  <div className="mt-5 border-t pt-4">
+                    <AIRequestCompletionForm
+                      requestId={row.id}
+                      initialValues={detail}
+                      onSaved={() => refreshDetail(row.id)}
+                    />
+                  </div>
+                )}
+
+                {isExpanded && detail && !canProcess && (
+                  <p className="mt-5 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
+                    Diese Anfrage wird angezeigt, ist aber aufgrund ihres Quellen- oder
+                    Bearbeitungsstatus nicht für die Vervollständigung und erneute Freigabe
+                    vorgesehen.
+                  </p>
+                )}
+
+                {canProcess && (
                 <div className="mt-5 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-end">
                   <div className="min-w-0 flex-1 space-y-2">
                     <label className="text-sm font-bold" htmlFor={`category-${row.id}`}>
@@ -430,16 +496,19 @@ export function AIRequestReview() {
 
                   <Button
                     onClick={() => approve(row)}
-                    disabled={!selected[row.id] || approving === row.id}
+                    disabled={!isComplete || !selected[row.id] || approving === row.id}
                   >
                     {approving === row.id ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <CheckCircle2 className="h-4 w-4" />
                     )}
-                    Kategorie bestätigen und Matching starten
+                    {isComplete
+                      ? 'Kategorie bestätigen und Matching starten'
+                      : 'Zuerst Angaben vervollständigen'}
                   </Button>
                 </div>
+                )}
               </li>
             );
           })}
