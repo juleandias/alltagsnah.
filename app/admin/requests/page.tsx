@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, ClipboardList, Loader as Loader2, MapPin, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { AIRequestReview } from '@/components/admin/ai-request-review';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { EmptyState, ErrorNotice, LoadingBlock, PageHeader } from '@/components/feedback';
 import { StatusBadge } from '@/components/status-badge';
@@ -76,20 +77,43 @@ export default function AdminRequestsPage() {
   const scored = isOn('advanced_matching');
 
   const load = useCallback(async () => {
-    setFailed(false);
-    setRows(null);
     const { data, error } = await supabase.rpc('admin_list_care_requests', { p_status: filter });
     if (error || !Array.isArray(data)) {
       console.error('admin requests failed', error);
       setFailed(true);
       return;
     }
+    setFailed(false);
     setRows(data as AdminRequest[]);
   }, [filter]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let active = true;
+
+    const fetchRows = async () => {
+      const { data, error } = await supabase.rpc(
+        'admin_list_care_requests',
+        { p_status: filter }
+      );
+
+      if (!active) return;
+
+      if (error || !Array.isArray(data)) {
+        console.error('admin requests failed', error);
+        setFailed(true);
+        return;
+      }
+
+      setFailed(false);
+      setRows(data as AdminRequest[]);
+    };
+
+    void fetchRows();
+
+    return () => {
+      active = false;
+    };
+  }, [filter]);
 
   const openAssign = async (r: AdminRequest) => {
     setTarget(r);
@@ -157,6 +181,10 @@ export default function AdminRequestsPage() {
   return (
     <div>
       <PageHeader title="Vermittlung" text="Anfragen ohne festen Anbieter. Namen und Adressen sind hier bewusst ausgeblendet; sie sieht nur der Anbieter, der zusagt." />
+
+      <section className="mb-10">
+        <AIRequestReview />
+      </section>
 
       <div className="mb-6 flex flex-wrap gap-2" role="tablist">
         {FILTERS.map((f) => (
