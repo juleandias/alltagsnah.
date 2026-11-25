@@ -1,0 +1,11 @@
+{
+  "name": "Alltagsnah – Alltagshilfe Rheine",
+  "short_name": "Alltagsnah",
+  "description": "Alltagshilfe für Senioren und Angehörige in Rheine und Umgebung.",
+  "start_url": "/app/dashboard",
+  "display": "standalone",
+  "background_color": "#fbfaf7",
+  "theme_color": "#16624f",
+  "lang": "de",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

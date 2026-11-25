@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 33% 98%;
+    --foreground: 165 28% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 165 28% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 165 28% 12%;
+    --primary: 166 64% 24%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 38 45% 93%;
+    --secondary-foreground: 165 28% 14%;
+    --muted: 40 20% 94%;
+    --muted-foreground: 165 10% 36%;
+    --accent: 160 32% 93%;
+    --accent-foreground: 166 64% 18%;
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 40 18% 86%;
+    --input: 40 14% 80%;
+    --ring: 166 64% 30%;
+    --chart-1: 166 64% 30%;
+    --chart-2: 22 78% 52%;
+    --chart-3: 42 90% 50%;
+    --chart-4: 200 60% 40%;
+    --chart-5: 140 45% 40%;
+    --radius: 0.875rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    font-size: 17px;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    line-height: 1.5;
+  }
+  h1, h2, h3, h4 {
+    line-height: 1.2;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display), Georgia, serif;
+  }
+  .animate-fade-up {
+    animation: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .grain {
+    background-image: radial-gradient(hsl(var(--foreground) / 0.035) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "projectId": "73101013",
+  "functions": {
+    "assistant": {
+      "hasChanged": false,
+      "hash": "1300d577e8a4f0b6f53b79df565ab0b1d70b2f034bc777f8fd4321b7d8dc0641"
+    },
+    "integration-events": {
+      "hasChanged": false,
+      "hash": "714441390d9e98ef53fbabb0c7c3ae6744633acb5021f9a1bdc9658cf9b85aac"
+    },
+    "mfa-recovery": {
+      "hasChanged": false,
+      "hash": "f27924cf5f7b83ec55a7bf56201de081aee6681550df8cfc01c807485766923e"
+    },
+    "document-verify": {
+      "hasChanged": false,
+      "hash": "b531f5ff557d7642089e8e5342ebfa0d6e86241680c590495e926153a65f5c3f"
+    }
+  }
+}

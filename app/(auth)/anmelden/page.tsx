@@ -1,0 +1,101 @@
+'use client';
+
+import Link from 'next/link';
+import { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Loader as Loader2 } from 'lucide-react';
+import { PasswordInput } from '@/components/account/password-fields';
+import { ResendVerification } from '@/components/account/resend-verification';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useAuth } from '@/components/auth-provider';
+import { landingPathFor, safeNext } from '@/lib/access';
+import { supabase } from '@/lib/supabase';
+
+function SignInForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const next = safeNext(params.get('next'));
+  const { session, profile, profileError, loading, mfaPending } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [unconfirmed, setUnconfirmed] = useState(false);
+
+  useEffect(() => {
+    if (loading || !session) return;
+    if (mfaPending) {
+      router.replace(`/anmelden/bestaetigen${next ? `?next=${encodeURIComponent(next)}` : ''}`);
+      return;
+    }
+    if (profile && profile.id === session.user.id) router.replace(landingPathFor(profile.account_type, next));
+    else if (profileError) router.replace(next ?? '/app/dashboard');
+  }, [loading, session, profile, profileError, mfaPending, next, router]);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setUnconfirmed(false);
+    const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (err) {
+      console.error('sign in failed', err);
+      if (err.code === 'email_not_confirmed') {
+        setUnconfirmed(true);
+        setError('Ihre E-Mail-Adresse ist noch nicht bestätigt. Bitte öffnen Sie den Link aus unserer E-Mail.');
+      } else if (err.status === 429) {
+        setError('Zu viele Anmeldeversuche. Bitte warten Sie einen Moment und versuchen Sie es dann erneut.');
+      } else if (err.code === 'invalid_credentials' || err.status === 400) {
+        setError('E-Mail-Adresse oder Passwort ist nicht korrekt.');
+      } else {
+        setError('Anmeldung gerade nicht möglich. Bitte versuchen Sie es erneut.');
+      }
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <h1 className="font-display text-4xl">Willkommen zurück</h1>
+      <p className="mt-2 text-lg text-muted-foreground">Melden Sie sich mit Ihrer E-Mail-Adresse an.</p>
+      <form onSubmit={submit} className="mt-8 space-y-5">
+        <div className="space-y-2">
+          <Label htmlFor="email" className="text-base font-bold">E-Mail-Adresse</Label>
+          <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-4">
+            <Label htmlFor="password" className="text-base font-bold">Passwort</Label>
+            <Link href="/passwort-vergessen" className="text-sm font-bold text-primary underline-offset-4 hover:underline">
+              Passwort vergessen?
+            </Link>
+          </div>
+          <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </div>
+        {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-red-800">{error}</p>}
+        <Button type="submit" size="lg" className="w-full" disabled={busy}>
+          {busy && <Loader2 className="h-5 w-5 animate-spin" />} Anmelden
+        </Button>
+      </form>
+      {unconfirmed && (
+        <div className="mt-5">
+          <ResendVerification email={email.trim()} />
+        </div>
+      )}
+      <p className="mt-8 text-center text-muted-foreground">
+        Noch kein Konto?{' '}
+        <Link href="/registrieren" className="font-bold text-primary hover:underline">Kostenlos registrieren</Link>
+      </p>
+    </>
+  );
+}
+
+export default function SignInPage() {
+  return (
+    <Suspense>
+      <SignInForm />
+    </Suspense>
+  );
+}

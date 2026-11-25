@@ -1,0 +1,22 @@
+[functions.assistant]
+verify_jwt = true
+
+[functions.integration-events]
+verify_jwt = false
+
+[functions.mfa-recovery]
+verify_jwt = true
+
+[functions.document-verify]
+verify_jwt = true
+
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+issuer = "Alltagsnah"
+
+[functions.integration-ai-extraction]
+verify_jwt = false
