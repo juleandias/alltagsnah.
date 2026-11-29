@@ -67,10 +67,14 @@ async function verifySignature(
     ["verify"],
   );
 
+  const signatureBytes = hexToBytes(signatureHex);
+  const signatureBuffer = new ArrayBuffer(signatureBytes.byteLength);
+  new Uint8Array(signatureBuffer).set(signatureBytes);
+
   return await crypto.subtle.verify(
     "HMAC",
     key,
-    hexToBytes(signatureHex),
+    signatureBuffer,
     new TextEncoder().encode(message),
   );
 }
@@ -372,18 +376,50 @@ Deno.serve(async (req: Request): Promise<Response> => {
       return json({ error: "invalid_json" }, 400);
     }
 
+    const mode = body?.mode ?? "save";
     const requestId = body?.request_id;
     const analysis = body?.analysis;
 
     if (
       typeof requestId !== "string" ||
-      !UUID.test(requestId) ||
-      !validAnalysis(analysis)
+      !UUID.test(requestId)
     ) {
+      return json({ error: "invalid_request_id" }, 400);
+    }
+
+    // --------------------------------------------------
+    // 9a. Lesender Status-Check vor der KI-Analyse
+    // --------------------------------------------------
+
+    if (mode === "status") {
+      const {
+        data: existing,
+        error: statusError,
+      } = await admin
+        .from("care_requests")
+        .select("id, ai_extraction")
+        .eq("id", requestId)
+        .maybeSingle();
+
+      if (statusError) {
+        console.error("AI_EXTRACTION_STATUS_CHECK_FAILED", statusError);
+        return json({ error: "internal" }, 500);
+      }
+
+      if (!existing) {
+        return json({ error: "request_not_found" }, 404);
+      }
+
+      return json({
+        already_processed: existing.ai_extraction !== null,
+        request_id: existing.id,
+      });
+    }
+
+    // Nur der bisherige Save-Modus ist zusätzlich erlaubt.
+    if (mode !== "save" || !validAnalysis(analysis)) {
       console.error("INVALID_AI_EXTRACTION_BODY", {
-        requestIdValid:
-          typeof requestId === "string" &&
-          UUID.test(requestId),
+        mode,
         analysisValid: validAnalysis(analysis),
       });
 
@@ -412,12 +448,39 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
 
     if (!data) {
-      return json(
-        {
-          error: "not_found_or_already_processed",
-        },
-        409,
-      );
+      // Prüfen, ob die Anfrage bereits erfolgreich analysiert wurde.
+      const {
+        data: existing,
+        error: existingError,
+      } = await admin
+        .from("care_requests")
+        .select("id, ai_extraction")
+        .eq("id", requestId)
+        .maybeSingle();
+
+      if (existingError) {
+        console.error("AI_EXTRACTION_EXISTING_CHECK_FAILED", existingError);
+        return json({ error: "internal" }, 500);
+      }
+
+      if (!existing) {
+        return json({ error: "request_not_found" }, 404);
+      }
+
+      if (existing.ai_extraction !== null) {
+        console.log("AI_EXTRACTION_ALREADY_PROCESSED", {
+          requestId: existing.id,
+        });
+
+        return json({
+          updated: 0,
+          already_processed: true,
+          request_id: existing.id,
+        });
+      }
+
+      // Keine erfolgreiche Verarbeitung vortäuschen.
+      return json({ error: "not_processed" }, 409);
     }
 
     // --------------------------------------------------

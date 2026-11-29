@@ -172,18 +172,54 @@ Deno.serve(async (req: Request) => {
     }
 
     if (req.method === "GET") {
+      const url = new URL(req.url);
+      const eventId = url.searchParams.get("event_id");
+
+      // Gezielter Abruf eines einzelnen Events
+      if (eventId !== null) {
+        if (!UUID.test(eventId)) {
+          return json({ error: "invalid_event_id" }, 400);
+        }
+
+        const { data, error } = await admin.rpc(
+          "integration_claim_event_by_id",
+          { p_event_id: eventId },
+        );
+
+        if (error) {
+          console.error("single event claim failed", error);
+          return json({ error: "internal" }, 500);
+        }
+
+        return json({ events: data ?? [] });
+      }
+
+      // Bisheriger allgemeiner Abruf bleibt erhalten
       const limit = Math.min(
         200,
         Math.max(
           1,
-          Number(new URL(req.url).searchParams.get("limit")) || 50,
+          Number(url.searchParams.get("limit")) || 50,
         ),
       );
+
+      console.info("CLAIM_RPC_START", { limit });
 
       const { data, error } = await admin.rpc(
         "integration_claim_events",
         { p_limit: limit },
       );
+
+      console.info("CLAIM_RPC_RESULT", {
+        dataIsArray: Array.isArray(data),
+        eventCount: Array.isArray(data) ? data.length : null,
+        error: error ? {
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        } : null,
+      });
 
       if (error) {
         console.error("claim failed", error);

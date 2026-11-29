@@ -44,6 +44,46 @@ type AIExtraction = {
   confidence?: number;
 };
 
+function getActionHint(row: ReviewRow): string {
+  if (row.matching_status === 'accepted') {
+    return 'Anbieter gefunden – nächste Schritte prüfen';
+  }
+
+  if (row.matching_status === 'offered') {
+    return 'Auf Anbieterreaktion warten';
+  }
+
+  if (row.matching_status === 'cancelled') {
+    return 'Anfrage wurde zurückgezogen';
+  }
+
+  if (row.matching_status === 'no_match') {
+    return 'Vermittlung manuell prüfen';
+  }
+
+  if (
+    (row.source === 'api' || row.source === 'voice') &&
+    row.confirmation_status === 'pending' &&
+    row.matching_status === 'unmatched'
+  ) {
+    return 'Angaben prüfen und Freigabe vorbereiten';
+  }
+
+  if (row.confirmation_status === 'declined') {
+    return 'Anfrage wurde abgelehnt';
+  }
+
+  if (row.confirmation_status === 'confirmed') {
+    return 'Bestätigte Anfrage – weitere Bearbeitung prüfen';
+  }
+
+  if (row.source === 'senior_portal') {
+    return 'Seniorenportal-Anfrage – Bearbeitungsweg prüfen';
+  }
+
+  return 'Bearbeitungsstatus prüfen';
+}
+
 type ReviewDetail = {
   id: string;
   description: string;
@@ -285,6 +325,7 @@ export function AIRequestReview() {
               (row.source === 'api' || row.source === 'voice') &&
               row.confirmation_status === 'pending' &&
               row.matching_status === 'unmatched';
+            const actionHint = getActionHint(row);
 
             const isComplete = Boolean(
               detail?.recipient_id &&
@@ -329,6 +370,9 @@ export function AIRequestReview() {
 
                     <p className="font-bold">
                       {row.suggested_category || 'Keine Kategorie vorgeschlagen'}
+                    </p>
+                    <p className="text-sm font-medium text-primary">
+                      Nächster Schritt: {actionHint}
                     </p>
 
                     <p className="text-sm text-muted-foreground">
