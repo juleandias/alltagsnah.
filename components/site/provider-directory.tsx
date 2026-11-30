@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorNotice, LoadingBlock } from '@/components/feedback';
 import { ProviderCard } from '@/components/site/provider-card';
 import { ServiceIcon } from '@/components/service-icon';
-import { fetchCategories, fetchProviders, type ProviderWithServices } from '@/lib/queries';
+import type { ProviderWithServices } from '@/lib/queries';
 import type { ServiceCategory } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -16,12 +16,21 @@ export function ProviderDirectory({ initialCategory }: { initialCategory?: strin
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [providers, setProviders] = useState<ProviderWithServices[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [notConfigured, setNotConfigured] = useState(false);
   const [category, setCategory] = useState<string | null>(initialCategory ?? null);
   const [query, setQuery] = useState('');
 
   const load = () => {
     setFailed(false);
-    Promise.all([fetchCategories(), fetchProviders()])
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      setNotConfigured(true);
+      setProviders([]);
+      return;
+    }
+
+    setNotConfigured(false);
+    void import('@/lib/queries')
+      .then(({ fetchCategories, fetchProviders }) => Promise.all([fetchCategories(), fetchProviders()]))
       .then(([c, p]) => {
         setCategories(c);
         setProviders(p);
@@ -43,6 +52,14 @@ export function ProviderDirectory({ initialCategory }: { initialCategory?: strin
       return [p.name, p.city, p.postal_code, p.service_area].some((v) => v.toLowerCase().includes(q));
     });
   }, [providers, selected, query]);
+
+  if (notConfigured) {
+    return (
+      <p role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+        Die Anbietersuche ist in dieser Vorschau nicht verfügbar, weil Supabase nicht konfiguriert ist.
+      </p>
+    );
+  }
 
   return (
     <div>

@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { ArrowRight, MapPin } from 'lucide-react';
 import { ServiceIcon } from '@/components/service-icon';
 import { formatPrice } from '@/lib/format';
-import { lowestPrice, type ProviderWithServices } from '@/lib/queries';
+import { lowestPrice } from '@/lib/pricing';
+import type { ProviderWithServices } from '@/lib/queries';
 import type { ServiceCategory } from '@/lib/types';
 
 export function ProviderCard({ provider, categories }: { provider: ProviderWithServices; categories: ServiceCategory[] }) {

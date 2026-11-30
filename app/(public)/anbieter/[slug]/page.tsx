@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorNotice, LoadingBlock } from '@/components/feedback';
 import { ServiceIcon } from '@/components/service-icon';
 import { formatPrice } from '@/lib/format';
-import { fetchCategories, fetchProviderBySlug, type ProviderWithServices } from '@/lib/queries';
+import type { ProviderWithServices } from '@/lib/queries';
 import type { ServiceCategory } from '@/lib/types';
 
 export default function ProviderProfilePage() {
@@ -16,9 +16,17 @@ export default function ProviderProfilePage() {
   const [provider, setProvider] = useState<ProviderWithServices | null | undefined>(undefined);
   const [categories, setCategories] = useState<ServiceCategory[]>([]);
   const [failed, setFailed] = useState(false);
+  const [notConfigured, setNotConfigured] = useState(false);
 
   useEffect(() => {
-    Promise.all([fetchProviderBySlug(slug), fetchCategories()])
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      setNotConfigured(true);
+      return;
+    }
+
+    setNotConfigured(false);
+    void import('@/lib/queries')
+      .then(({ fetchCategories, fetchProviderBySlug }) => Promise.all([fetchProviderBySlug(slug), fetchCategories()]))
       .then(([p, c]) => {
         setProvider(p);
         setCategories(c);
@@ -35,7 +43,11 @@ export default function ProviderProfilePage() {
         <ArrowLeft className="h-4 w-4" /> Alle Anbieter
       </Link>
       <div className="mt-8">
-        {failed ? (
+        {notConfigured ? (
+          <p role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+            Anbieterprofile sind in dieser Vorschau nicht verfügbar, weil Supabase nicht konfiguriert ist.
+          </p>
+        ) : failed ? (
           <ErrorNotice text="Das Anbieterprofil konnte nicht geladen werden." />
         ) : provider === undefined ? (
           <LoadingBlock rows={3} />

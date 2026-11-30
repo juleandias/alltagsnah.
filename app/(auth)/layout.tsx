@@ -2,6 +2,24 @@ import Image from 'next/image';
 import { Logo } from '@/components/brand/logo';
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
+  const supabaseConfigured = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
+
+  if (process.env.NODE_ENV === 'development' && !supabaseConfigured) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#fbf8f2] px-4">
+        <div className="max-w-xl rounded-3xl border bg-white p-8 text-center shadow-sm">
+          <Logo href="/" />
+          <h1 className="mt-8 font-display text-3xl">Anmeldung gerade nicht verfügbar</h1>
+          <p className="mt-3 text-muted-foreground">
+            Für Anmeldung und Kontofunktionen muss Supabase in dieser Vorschau konfiguriert sein.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="flex flex-col px-4 py-6 sm:px-10">

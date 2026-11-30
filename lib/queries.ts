@@ -37,11 +37,6 @@ export async function fetchProviderBySlug(slug: string): Promise<ProviderWithSer
   return { ...p, provider_services: p.provider_services.filter((s) => s.active) };
 }
 
-export function lowestPrice(services: ProviderService[]) {
-  if (services.length === 0) return null;
-  return Math.min(...services.map((s) => Number(s.price_per_hour)));
-}
-
 export type RecipientRef = { id: string; full_name: string; canManage: boolean };
 
 export async function fetchRecipientRefs(userId: string): Promise<RecipientRef[]> {
