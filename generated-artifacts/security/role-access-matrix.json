@@ -1,0 +1,525 @@
+{
+  "startedAt": "2026-11-30T16:41:37.892Z",
+  "target": "UNCONFIGURED",
+  "safety": "Synthetic staging accounts only; no service-role key is accepted or used.",
+  "summary": {
+    "passed": 0,
+    "failed": 0,
+    "unverified": 57
+  },
+  "cases": [
+    {
+      "id": "visitor.public-catalog",
+      "role": "visitor",
+      "action": "Active public organization and service catalog can be read",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "visitor.private-profile",
+      "role": "visitor",
+      "action": "Private profile rows are not readable",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "senior.own-recipient",
+      "role": "senior",
+      "action": "Senior can read their own recipient record",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "senior.other-recipient",
+      "role": "senior",
+      "action": "Senior cannot read an unrelated recipient",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "senior.contacts",
+      "role": "senior",
+      "action": "Senior contacts RPC is limited to their own care record",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "family.own-recipient",
+      "role": "family",
+      "action": "Family can read a managed recipient",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "family.other-recipient",
+      "role": "family",
+      "action": "Family cannot read an unrelated recipient",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "family.own-appointment",
+      "role": "family",
+      "action": "Family can read an appointment for an accessible booking",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "family.other-appointment",
+      "role": "family",
+      "action": "Family cannot read another family appointment",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "family.released-record",
+      "role": "family",
+      "action": "Family can read a released service record",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "family.submitted-record",
+      "role": "family",
+      "action": "Family cannot read a service record awaiting provider approval",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "family.own-invite",
+      "role": "family",
+      "action": "Family can read its own invitation",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "family.other-invite",
+      "role": "family",
+      "action": "Family cannot read another family invitation",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "family.own-reminder",
+      "role": "family",
+      "action": "Family can read its own reminder",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "family.other-reminder",
+      "role": "family",
+      "action": "Family cannot read another family reminder",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "family.view-only-medical-document",
+      "role": "familyViewer",
+      "action": "View-only access does not expose medical documents",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "provider.own-tenant-customer",
+      "role": "providerA",
+      "action": "Provider can read a booked customer in its own organization",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "provider.other-tenant-customer",
+      "role": "providerA",
+      "action": "Provider cannot read another organization customer",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "provider.own-tenant-booking",
+      "role": "providerA",
+      "action": "Provider can read its own tenant booking",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "provider.other-tenant-booking",
+      "role": "providerA",
+      "action": "Provider cannot read another tenant booking",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "provider.document-access",
+      "role": "providerA",
+      "action": "Provider cannot read a customer document through table access",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "provider.own-tenant-appointment",
+      "role": "providerA",
+      "action": "Provider can read an appointment in its own organization",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "provider.other-tenant-appointment",
+      "role": "providerA",
+      "action": "Provider cannot read another organization appointment",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "provider.other-tenant-record",
+      "role": "providerA",
+      "action": "Provider cannot read another organization service record",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "provider.own-join-code",
+      "role": "providerA",
+      "action": "Provider manager can retrieve its own join code",
+      "expected": "allowed",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "provider.other-join-code",
+      "role": "providerB",
+      "action": "Provider cannot retrieve another organization join code",
+      "expected": "denied",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "helper.own-membership",
+      "role": "helperA",
+      "action": "Active helper can read its own membership",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "helper.removed-membership",
+      "role": "formerHelper",
+      "action": "Removed helper no longer has an organization membership",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "helper.assigned-appointment",
+      "role": "helperA",
+      "action": "Helper can read their assigned appointment",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "helper.other-assignment",
+      "role": "helperA",
+      "action": "Helper cannot read another helper appointment",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "helper.direct-recipient",
+      "role": "helperA",
+      "action": "Helper cannot query recipient records directly",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "helper.own-service-record",
+      "role": "helperA",
+      "action": "Active helper can read its own service record",
+      "expected": "visible",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "helper.former-member-appointment",
+      "role": "formerHelper",
+      "action": "Removed helper cannot read a retained appointment row",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "helper.former-member-service-record",
+      "role": "formerHelper",
+      "action": "Removed helper cannot read a retained service record",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "helper.former-member-assignment-rpc",
+      "role": "formerHelper",
+      "action": "Removed helper receives no former assignment details",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "helper.member-removal-doc-access",
+      "role": "formerHelper",
+      "action": "Removed helper cannot query documents for a former assignment",
+      "expected": "hidden",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "roles.account-type-write",
+      "role": "family",
+      "action": "Authenticated profile cannot write its account type",
+      "expected": "denied",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "roles.cross-recipient-invite",
+      "role": "family",
+      "action": "Family cannot invite another family’s recipient",
+      "expected": "denied",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "roles.invalid-invite-nonfamily",
+      "role": "providerA",
+      "action": "Non-family account cannot accept a recipient invitation",
+      "expected": "denied",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "roles.non-helper-join",
+      "role": "providerA",
+      "action": "Provider account cannot join a helper team",
+      "expected": "denied",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "admin.aal1-blocked",
+      "role": "platformAdmin",
+      "action": "Admin operations reject a session without completed MFA",
+      "expected": "denied",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "admin.aal2-overview",
+      "role": "platformAdmin",
+      "action": "Platform administrator can access admin overview at AAL2",
+      "expected": "allowed",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "admin.aal2-organizations",
+      "role": "platformAdmin",
+      "action": "Platform administrator can list organizations at AAL2",
+      "expected": "allowed",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "admin.aal2-audit",
+      "role": "platformAdmin",
+      "action": "Platform administrator can read audit history at AAL2",
+      "expected": "allowed",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "admin.aal2-requests",
+      "role": "platformAdmin",
+      "action": "Platform administrator can list care requests at AAL2",
+      "expected": "allowed",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "admin.aal2-events",
+      "role": "platformAdmin",
+      "action": "Platform administrator can list platform events at AAL2",
+      "expected": "allowed",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "admin.aal2-ai-requests",
+      "role": "platformAdmin",
+      "action": "Platform administrator can list AI requests at AAL2",
+      "expected": "allowed",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "admin.aal2-feature-flag-write",
+      "role": "platformAdmin",
+      "action": "Feature-flag mutation is held for the manual staging matrix",
+      "expected": "not run",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "admin.pending-mutations",
+      "role": "platformAdmin",
+      "action": "Administrative write operations are held for safe manual staging checks",
+      "expected": "not run",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "documents.own-download",
+      "role": "family",
+      "action": "Family can download an authorized available document",
+      "expected": "allowed",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "documents.other-family-download",
+      "role": "family",
+      "action": "Family cannot download another family document",
+      "expected": "not-found",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "documents.removed-helper-download",
+      "role": "formerHelper",
+      "action": "Removed helper cannot download a previously assigned document",
+      "expected": "not-found",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "documents.registered-signed-url",
+      "role": "family",
+      "action": "Registered documents cannot bypass reauthorization through signed URLs",
+      "expected": "denied",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "edge.verify-other-document",
+      "role": "providerA",
+      "action": "Document verification does not act on another user’s document",
+      "expected": "not-found",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "edge.unauthenticated-mfa-recovery",
+      "role": "visitor",
+      "action": "MFA recovery endpoint rejects visitors",
+      "expected": "unauthorized",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "edge.unauthenticated-integration-events",
+      "role": "visitor",
+      "action": "Integration event endpoint rejects unsigned visitors",
+      "expected": "unauthorized-or-unconfigured",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    },
+    {
+      "id": "route.signed-in-roles",
+      "role": "all roles",
+      "action": "Signed-in area rendering is covered by the staging browser matrix",
+      "expected": "not run",
+      "actual": "not run",
+      "status": "UNVERIFIED",
+      "note": "Explicit staging and disposable-account confirmations are required."
+    }
+  ]
+}
