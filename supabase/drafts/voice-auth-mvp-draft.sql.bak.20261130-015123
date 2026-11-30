@@ -1,0 +1,241 @@
+-- ============================================================
+-- ALLTAG SNAH: TELEFON-AUTHENTIFIZIERUNG MVP
+-- STATUS: ENTWURF – NICHT AUSFÜHREN
+-- ============================================================
+--
+-- Keine Migration. Keine Datenbankänderung.
+--
+-- Sicherheitsgrundsätze:
+-- - Telefonnummer allein authentifiziert niemals eine Person.
+-- - Eine Nummer darf mehreren Personen zugeordnet sein.
+-- - Eine Person darf mehrere Telefonnummern besitzen.
+-- - Jede Person hat eine eigene PIN.
+-- - PIN und OTP werden niemals im Klartext gespeichert.
+-- - Telefon-Sitzungen erzeugen keine Supabase-AAL2-Authentifizierung.
+-- - Bestehende TOTP-MFA und RLS-Regeln bleiben unverändert.
+-- - Berechtigungen für Senioren werden separat geprüft.
+-- - Bei mehreren berechtigten Senioren muss die KI nachfragen.
+--
+-- Identitätsmodell:
+-- 1. Registrierte Personen: profiles.id
+-- 2. Senioren ohne App-Konto: care_recipients.id
+-- 3. Pro Telefonidentität genau eine dieser Zuordnungen.
+--
+-- ============================================================
+-- 1. VOICE_IDENTITIES
+-- ============================================================
+
+CREATE TABLE public.voice_identities (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    profile_id uuid UNIQUE
+        REFERENCES public.profiles(id) ON DELETE CASCADE,
+
+    recipient_id uuid UNIQUE
+        REFERENCES public.care_recipients(id) ON DELETE CASCADE,
+
+    is_active boolean NOT NULL DEFAULT true,
+
+    created_at timestamptz NOT NULL DEFAULT now(),
+
+    CONSTRAINT voice_identity_exactly_one_subject
+        CHECK (
+            (profile_id IS NOT NULL AND recipient_id IS NULL)
+            OR
+            (profile_id IS NULL AND recipient_id IS NOT NULL)
+        )
+);
+
+-- ============================================================
+-- 2. VOICE_PHONE_NUMBERS
+-- ============================================================
+
+CREATE TABLE public.voice_phone_numbers (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    phone_e164 text NOT NULL UNIQUE,
+
+    verified_at timestamptz,
+
+    is_active boolean NOT NULL DEFAULT true,
+
+    created_at timestamptz NOT NULL DEFAULT now(),
+
+    CONSTRAINT voice_phone_e164_format
+        CHECK (phone_e164 ~ '^\\+[1-9][0-9]{7,14}$')
+);
+
+-- ============================================================
+-- 3. VOICE_IDENTITY_PHONES
+-- ============================================================
+
+CREATE TABLE public.voice_identity_phones (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    identity_id uuid NOT NULL
+        REFERENCES public.voice_identities(id) ON DELETE CASCADE,
+
+    phone_number_id uuid NOT NULL
+        REFERENCES public.voice_phone_numbers(id) ON DELETE CASCADE,
+
+    is_primary boolean NOT NULL DEFAULT false,
+
+    created_at timestamptz NOT NULL DEFAULT now(),
+
+    CONSTRAINT voice_identity_phone_unique
+        UNIQUE (identity_id, phone_number_id)
+);
+
+CREATE INDEX voice_identity_phones_phone_idx
+    ON public.voice_identity_phones(phone_number_id);
+
+CREATE UNIQUE INDEX voice_identity_one_primary_phone_idx
+    ON public.voice_identity_phones(identity_id)
+    WHERE is_primary = true;
+
+-- ============================================================
+-- 4. VOICE_PIN_CREDENTIALS
+-- ============================================================
+
+CREATE TABLE public.voice_pin_credentials (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    identity_id uuid NOT NULL UNIQUE
+        REFERENCES public.voice_identities(id) ON DELETE CASCADE,
+
+    pin_hash text NOT NULL,
+
+    failed_attempts integer NOT NULL DEFAULT 0,
+
+    locked_until timestamptz,
+
+    last_success_at timestamptz,
+
+    changed_at timestamptz NOT NULL DEFAULT now(),
+
+    created_at timestamptz NOT NULL DEFAULT now(),
+
+    CONSTRAINT voice_pin_failed_attempts_check
+        CHECK (failed_attempts >= 0)
+);
+
+-- pin_hash muss serverseitig mit einem geeigneten
+-- Passwort-Hashing-Verfahren erzeugt und geprüft werden.
+-- Bevorzugt Argon2id mit individuellen Parametern.
+-- Keine einfache SHA-256- oder MD5-PIN-Prüfung.
+
+-- ============================================================
+-- 5. VOICE_OTP_CHALLENGES
+-- ============================================================
+
+CREATE TABLE public.voice_otp_challenges (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    phone_number_id uuid NOT NULL
+        REFERENCES public.voice_phone_numbers(id) ON DELETE CASCADE,
+
+    identity_id uuid
+        REFERENCES public.voice_identities(id) ON DELETE CASCADE,
+
+    purpose text NOT NULL,
+
+    code_hash text NOT NULL,
+
+    expires_at timestamptz NOT NULL,
+
+    failed_attempts integer NOT NULL DEFAULT 0,
+
+    consumed_at timestamptz,
+
+    created_at timestamptz NOT NULL DEFAULT now(),
+
+    CONSTRAINT voice_otp_purpose_check
+        CHECK (purpose IN ('phone_verification', 'pin_recovery')),
+
+    CONSTRAINT voice_otp_failed_attempts_check
+        CHECK (failed_attempts >= 0),
+
+    CONSTRAINT voice_otp_identity_required_for_recovery
+        CHECK (purpose <> 'pin_recovery' OR identity_id IS NOT NULL)
+);
+
+CREATE INDEX voice_otp_phone_created_idx
+    ON public.voice_otp_challenges(phone_number_id, created_at DESC);
+
+-- OTP:
+-- - kryptografisch zufällig erzeugen
+-- - nur gehasht speichern
+-- - kurze Gültigkeit
+-- - begrenzte Fehlversuche
+-- - einmalige Verwendung
+-- - serverseitiges Rate-Limiting
+-- - keine Codes in Logs oder Fehlermeldungen
+
+-- ============================================================
+-- 6. VOICE_SESSIONS
+-- ============================================================
+
+CREATE TABLE public.voice_sessions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    identity_id uuid NOT NULL
+        REFERENCES public.voice_identities(id) ON DELETE CASCADE,
+
+    phone_number_id uuid NOT NULL
+        REFERENCES public.voice_phone_numbers(id),
+
+    session_token_hash text NOT NULL UNIQUE,
+
+    selected_recipient_id uuid
+        REFERENCES public.care_recipients(id) ON DELETE SET NULL,
+
+    selected_at timestamptz,
+
+    expires_at timestamptz NOT NULL,
+
+    revoked_at timestamptz,
+
+    last_activity_at timestamptz NOT NULL DEFAULT now(),
+
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX voice_sessions_identity_idx
+    ON public.voice_sessions(identity_id, expires_at);
+
+-- Sitzungstoken:
+-- - kryptografisch zufällig erzeugen
+-- - nur Hash speichern
+-- - niemals als Supabase JWT ausgeben
+-- - kurze Laufzeit
+-- - serverseitig widerrufbar
+-- - jede Aktion prüft Identität und Berechtigung erneut
+
+-- ============================================================
+-- SICHERHEIT / NOCH NICHT IMPLEMENTIERT
+-- ============================================================
+--
+-- Vor einer echten Migration zwingend erforderlich:
+--
+-- 1. RLS für alle sechs Tabellen aktivieren.
+-- 2. Direkten Zugriff durch anon/authenticated verhindern.
+-- 3. Zugriff ausschließlich über geprüfte Serverfunktionen.
+-- 4. PIN-Prüfung, Lockout und Rate-Limiting implementieren.
+-- 5. OTP-Erzeugung, Versand, Prüfung und Verbrauch implementieren.
+-- 6. Telefonnummer erst nach erfolgreicher Verifikation freigeben.
+-- 7. Identitäts- und Telefonnummernzuordnung gegen Missbrauch schützen.
+-- 8. Familienberechtigungen über recipient_access prüfen.
+-- 9. Senior-Zugriff über self_user_id bzw. explizite Zuordnung prüfen.
+-- 10. Bei mehreren Senioren immer aktive Auswahl verlangen.
+-- 11. Jede Telefonaktion sicher auditieren.
+-- 12. Keine gefälschte auth.uid()-Identität verwenden.
+-- 13. Voice-Request-Erstellung idempotent implementieren.
+-- 14. Bestehende Matching- und MFA-Schutzmechanismen erhalten.
+-- 15. Lösch-, Sperr- und Wiederherstellungsprozesse testen.
+--
+-- WICHTIG:
+-- Dieser Entwurf ist noch nicht produktionsreif.
+-- Insbesondere Grants, RLS, RPCs und serverseitige
+-- Sicherheitsprüfungen fehlen absichtlich.
+--
+-- ============================================================

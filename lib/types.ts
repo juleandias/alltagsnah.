@@ -154,6 +154,7 @@ export type CareRequestOffer = {
   request_id: string;
   organization_id: string;
   status: OfferStatus;
+  offer_version: number;
   note: string;
   created_at: string;
   responded_at: string | null;

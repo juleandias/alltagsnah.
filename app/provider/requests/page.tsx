@@ -23,9 +23,11 @@ type OfferRow = CareRequestOffer & {
 };
 
 const SELECT =
-  'id, request_id, organization_id, status, note, created_at, responded_at, care_requests(id, description, requirements, preferred_date, time_from, time_to, duration_minutes, frequency, postal_code, city, source, matching_status, booking_id, service_categories(name, icon))';
+  'id, request_id, organization_id, status, offer_version, note, created_at, responded_at, care_requests(id, description, requirements, preferred_date, time_from, time_to, duration_minutes, frequency, postal_code, city, source, matching_status, booking_id, service_categories(name, icon))';
 
 function responseErrorText(message: string, accept: boolean) {
+  if (message.includes('Offer version is stale'))
+    return 'Dieses Angebot wurde inzwischen geändert. Bitte prüfen Sie die aktualisierte Anfrage.';
   if (message.includes('No longer available'))
     return 'Diese Anfrage wurde bereits von einem anderen Anbieter übernommen oder zurückgezogen. Die Liste wurde aktualisiert.';
   if (message.includes('Organization not verified'))
@@ -69,7 +71,7 @@ export default function ProviderRequestsPage() {
 
   const respond = async (offer: OfferRow, accept: boolean) => {
     setBusy(offer.id);
-    const { data, error } = await supabase.rpc('respond_to_care_request_offer', { p_offer: offer.id, p_accept: accept, p_note: '' });
+    const { data, error } = await supabase.rpc('respond_to_care_request_offer', { p_offer: offer.id, p_accept: accept, p_note: '', p_expected_version: offer.offer_version });
     setBusy(null);
     setDeclining(null);
     if (error) {
