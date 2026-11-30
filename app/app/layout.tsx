@@ -9,6 +9,7 @@ const NAV: NavItem[] = [
   { href: '/app/bookings', label: 'Anfragen', icon: Inbox },
   { href: '/app/appointments', label: 'Termine', icon: CalendarDays, mobile: true },
   { href: '/app/reminders', label: 'Erinnerungen', icon: Bell },
+  { href: '/app/notifications', label: 'Mitteilungen', icon: Bell },
   { href: '/app/documents', label: 'Dokumente', icon: FileText },
   { href: '/app/assistant', label: 'Assistent', icon: Sparkles },
   { href: '/app/settings', label: 'Einstellungen', icon: Settings, mobile: true },

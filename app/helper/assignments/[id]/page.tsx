@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorNotice, LoadingBlock } from '@/components/feedback';
 import { StatusBadge } from '@/components/status-badge';
 import { RecordForm } from '@/components/helper/record-form';
+import { RequestSubstitutionButton } from '@/components/notifications/request-substitution-button';
 import { addressLine, mapsUrl, needsDocumentation, useAssignments } from '@/components/helper/data';
 import { APPOINTMENT_STATUS, RECORD_STATUS, formatDate, formatTime } from '@/lib/format';
 
@@ -96,6 +97,10 @@ export default function AssignmentDetail() {
           <div><dt className="text-sm font-bold text-muted-foreground">Dienst</dt><dd className="text-lg">{a.organization_name}</dd></div>
         </div>
       </dl>
+
+      {a.appointment_status === 'assigned' && new Date(a.starts_at).getTime() > Date.now() && (
+        <RequestSubstitutionButton appointmentId={a.appointment_id} />
+      )}
 
       <section className="mt-10">
         <h2 className="font-display text-2xl">Leistungsnachweis</h2>

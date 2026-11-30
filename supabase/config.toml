@@ -20,3 +20,6 @@ issuer = "Alltagsnah"
 
 [functions.integration-ai-extraction]
 verify_jwt = false
+
+[functions.notifications-dispatch]
+verify_jwt = true

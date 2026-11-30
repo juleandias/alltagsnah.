@@ -5,6 +5,7 @@ import { PageHeader } from '@/components/feedback';
 import { ProfileSettings } from '@/components/profile-settings';
 import { JoinTeamForm } from '@/components/helper/helper-gate';
 import { useAuth } from '@/components/auth-provider';
+import { NotificationPreferences } from '@/components/notifications/notification-preferences';
 
 export default function HelperSettings() {
   const { memberships } = useAuth();
@@ -14,6 +15,7 @@ export default function HelperSettings() {
     <div className="space-y-10">
       <PageHeader title="Profil" text="Ihre Kontaktdaten und Ihre Teams." />
       <ProfileSettings />
+      <NotificationPreferences area="helper" />
       <section>
         <h2 className="font-display text-2xl">Meine Teams</h2>
         <ul className="mt-4 space-y-3">

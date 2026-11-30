@@ -37,6 +37,9 @@ const TYPE_LABELS: Record<string, string> = {
   'visit.completed': 'Einsatz abgeschlossen',
   'document.uploaded': 'Dokument hochgeladen',
   'reminder.due': 'Erinnerung fällig',
+  'helper.substitution_requested': 'Vertretung angefragt',
+  'service_record.missing': 'Leistungsnachweis fehlt',
+  'qualification.expiring': 'Qualifikation läuft ab',
   'provider.approved': 'Anbieter freigeschaltet',
   'provider.suspended': 'Anbieter gesperrt',
 };

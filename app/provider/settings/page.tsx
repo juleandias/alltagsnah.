@@ -14,6 +14,7 @@ import { ProfileSettings } from '@/components/profile-settings';
 import { useOrg } from '@/components/provider/org-context';
 import { supabase } from '@/lib/supabase';
 import { ORG_PUBLIC_COLUMNS, type Organization } from '@/lib/types';
+import { ProviderNotificationSettings } from '@/components/notifications/provider-notification-settings';
 
 const FIELDS = [
   { key: 'name', label: 'Name Ihres Dienstes', max: 120, wide: true },
@@ -138,6 +139,7 @@ export default function ProviderSettingsPage() {
             <h2 className="mb-4 text-xl font-bold">Ihr persönliches Konto</h2>
             <ProfileSettings />
           </section>
+          <ProviderNotificationSettings />
         </div>
       )}
     </div>

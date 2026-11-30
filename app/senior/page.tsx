@@ -78,6 +78,7 @@ export default function SeniorHome() {
         <SeniorTile href="/senior/anfragen" icon={ClipboardList} title="Meine Anfragen" text="Sehen, ob schon jemand gefunden wurde" badge={openRequests > 0 ? `${openRequests} offen` : undefined} />
         <SeniorTile href="/senior/termine" icon={CalendarDays} title="Meine Termine" text="Wann kommt wer zu mir?" />
         <SeniorTile href="/senior/erinnerungen" icon={Bell} title="Erinnerungen" text="Woran ich denken möchte" badge={dueReminders > 0 ? `${dueReminders} heute` : undefined} />
+        <SeniorTile href="/senior/notifications" icon={Bell} title="Mitteilungen" text="Änderungen an Terminen und Erinnerungen" />
         <SeniorTile href="/senior/ich" icon={UserRound} title="Meine Angaben" text="Adresse und Telefonnummer" />
         <SeniorTile href="/senior/kontakt" icon={Phone} title="Familie & Hilfe anrufen" text="Angehörige oder unser Team erreichen" />
       </div>

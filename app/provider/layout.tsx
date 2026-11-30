@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, ClipboardCheck, HandHeart, Home, Inbox, Radar, Settings, UserRound, Users } from 'lucide-react';
+import { Bell, CalendarDays, ClipboardCheck, HandHeart, Home, Inbox, Radar, Settings, UserRound, Users } from 'lucide-react';
 import { AppShell, type NavItem } from '@/components/app-shell';
 import { ProviderGate } from '@/components/provider/org-context';
 
@@ -14,6 +14,7 @@ const NAV: NavItem[] = [
   { href: '/provider/helpers', label: 'Helfer-Team', icon: Users },
   { href: '/provider/services', label: 'Leistungen', icon: HandHeart },
   { href: '/provider/settings', label: 'Einstellungen', icon: Settings, mobile: true },
+  { href: '/provider/notifications', label: 'Mitteilungen', icon: Bell },
 ];
 
 export default function ProviderLayout({ children }: { children: React.ReactNode }) {
