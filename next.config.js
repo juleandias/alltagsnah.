@@ -32,6 +32,7 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  allowedDevOrigins: ['5d98943e-e453-4e62-9310-77adfd96299c-00-3gs5y38k0h0ej.archer.replit.dev'],
   images: { unoptimized: true },
   poweredByHeader: false,
   async headers() {
