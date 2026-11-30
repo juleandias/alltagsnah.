@@ -11,7 +11,8 @@ export type FeatureKey =
   | 'advanced_matching'
   | 'document_assistant'
   | 'voice_assistant'
-  | 'n8n_automation';
+  | 'n8n_automation'
+  | 'future_care_interest';
 
 export type Maturity = 'live' | 'beta' | 'demo' | 'planned';
 

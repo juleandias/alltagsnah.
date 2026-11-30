@@ -9,6 +9,7 @@ const COLUMNS = [
       { href: '/hilfe-finden', label: 'Hilfe finden' },
       { href: '/anbieter', label: 'Anbieter in Rheine' },
       { href: '/so-funktionierts', label: "So funktioniert's" },
+      { href: '/pflege-interesse', label: 'Interesse an künftigen Pflegeleistungen' },
       { href: '/registrieren', label: 'Registrieren' },
     ],
   },
