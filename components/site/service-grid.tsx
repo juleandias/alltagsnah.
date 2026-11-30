@@ -4,21 +4,35 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { ServiceIcon } from '@/components/service-icon';
-import { fetchCategories } from '@/lib/queries';
 import type { ServiceCategory } from '@/lib/types';
 
 export function ServiceGrid() {
   const [categories, setCategories] = useState<ServiceCategory[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [notConfigured, setNotConfigured] = useState(false);
 
   useEffect(() => {
-    fetchCategories()
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+      setNotConfigured(true);
+      return;
+    }
+
+    void import('@/lib/queries')
+      .then(({ fetchCategories }) => fetchCategories())
       .then(setCategories)
       .catch((e) => {
         console.error('categories load failed', e);
         setFailed(true);
       });
   }, []);
+
+  if (notConfigured) {
+    return (
+      <p role="status" className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950">
+        Die Leistungsübersicht ist in dieser Vorschau nicht verfügbar, weil Supabase nicht konfiguriert ist.
+      </p>
+    );
+  }
 
   if (failed) return <p className="text-muted-foreground">Die Leistungen konnten gerade nicht geladen werden.</p>;
 

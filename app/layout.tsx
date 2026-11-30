@@ -22,9 +22,18 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const supabaseConfigured = Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
+
   return (
     <html lang="de">
       <body className={`${sans.variable} ${display.variable} font-sans`}>
+        {process.env.NODE_ENV === 'development' && !supabaseConfigured && (
+          <div role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm text-amber-950">
+            Vorschau eingeschränkt: Supabase ist nicht konfiguriert. Anmeldung und geschützte Bereiche sind derzeit nicht verfügbar.
+          </div>
+        )}
         <AuthProvider>{children}</AuthProvider>
         <Toaster position="top-center" richColors />
       </body>

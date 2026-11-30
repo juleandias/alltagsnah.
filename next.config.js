@@ -1,11 +1,14 @@
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseOrigin = supabaseUrl ? new URL(supabaseUrl).origin : '';
 const supabaseWs = supabaseOrigin.replace(/^https:/, 'wss:');
+const scriptSrc = process.env.NODE_ENV === 'development'
+  ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+  : "script-src 'self' 'unsafe-inline'";
 
 // The app router emits inline bootstrap scripts; nonces would require a proxy and dynamic rendering.
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  scriptSrc,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${supabaseOrigin}`,
   "font-src 'self' data:",
@@ -32,7 +35,10 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  allowedDevOrigins: ['5d98943e-e453-4e62-9310-77adfd96299c-00-3gs5y38k0h0ej.archer.replit.dev'],
+  allowedDevOrigins: [
+    '5d98943e-e453-4e62-9310-77adfd96299c-00-3gs5y38k0h0ej.archer.replit.dev',
+    '127.0.0.1',
+  ],
   images: { unoptimized: true },
   poweredByHeader: false,
   async headers() {

@@ -1,9 +1,8 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, Session, SupabaseClient } from '@supabase/supabase-js';
 import { toast } from 'sonner';
-import { supabase } from '@/lib/supabase';
 import type { Membership, Profile } from '@/lib/types';
 
 type AuthContextValue = {
@@ -39,10 +38,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const signingOut = useRef(false);
   const hadSession = useRef(false);
+  const supabaseRef = useRef<SupabaseClient | null>(null);
 
   const loadUserData = useCallback(async (next: Session | null) => {
+    const supabase = supabaseRef.current;
     const userId = next?.user.id;
-    if (!userId) {
+    if (!userId || !supabase) {
       setProfile(null);
       setProfileError(false);
       setMemberships([]);
@@ -104,39 +105,77 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!active) return;
-      setSession(data.session);
-      hadSession.current = !!data.session;
-      await loadUserData(data.session);
-      if (active) setLoading(false);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
-      setLastEvent(event);
-      if (event === 'SIGNED_OUT' && hadSession.current && !signingOut.current) {
-        toast.info('Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.', { id: 'session-expired' });
-      }
-      if (event === 'SIGNED_OUT') signingOut.current = false;
-      hadSession.current = !!next;
-      setSession(next);
-      (async () => {
-        await loadUserData(next);
-        setLoading(false);
-      })();
-    });
+    let unsubscribe: (() => void) | undefined;
+    const hasSupabaseConfig = Boolean(
+      process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    );
+
+    if (!hasSupabaseConfig) {
+      setLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    void import('@/lib/supabase')
+      .then(({ supabase }) => {
+        if (!active) return;
+        supabaseRef.current = supabase;
+        void supabase.auth.getSession().then(async ({ data }) => {
+          if (!active) return;
+          setSession(data.session);
+          hadSession.current = !!data.session;
+          await loadUserData(data.session);
+          if (active) setLoading(false);
+        }).catch((error) => {
+          console.error('session load failed', error);
+          if (active) setLoading(false);
+        });
+        const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+          setLastEvent(event);
+          if (event === 'SIGNED_OUT' && hadSession.current && !signingOut.current) {
+            toast.info('Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.', { id: 'session-expired' });
+          }
+          if (event === 'SIGNED_OUT') signingOut.current = false;
+          hadSession.current = !!next;
+          setSession(next);
+          (async () => {
+            await loadUserData(next);
+            setLoading(false);
+          })();
+        });
+        unsubscribe = () => sub.subscription.unsubscribe();
+      })
+      .catch((error) => {
+        console.error('auth client initialization failed', error);
+        if (active) setLoading(false);
+      });
+
     return () => {
       active = false;
-      sub.subscription.unsubscribe();
+      unsubscribe?.();
+      supabaseRef.current = null;
     };
   }, [loadUserData]);
 
   const refresh = useCallback(async () => {
+    const supabase = supabaseRef.current;
+    if (!supabase) {
+      setSession(null);
+      setLoading(false);
+      return;
+    }
     const { data } = await supabase.auth.getSession();
     setSession(data.session);
     await loadUserData(data.session);
   }, [loadUserData]);
 
   const signOut = useCallback(async () => {
+    const supabase = supabaseRef.current;
+    if (!supabase) {
+      setSession(null);
+      return;
+    }
     signingOut.current = true;
     const { error } = await supabase.auth.signOut();
     if (error) {
