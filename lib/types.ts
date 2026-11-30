@@ -158,3 +158,74 @@ export type CareRequestOffer = {
   created_at: string;
   responded_at: string | null;
 };
+
+export type NeighborhoodStateCode =
+  | 'DE-BW' | 'DE-BY' | 'DE-BE' | 'DE-BB' | 'DE-HB' | 'DE-HH' | 'DE-HE' | 'DE-MV'
+  | 'DE-NI' | 'DE-NW' | 'DE-RP' | 'DE-SL' | 'DE-SN' | 'DE-ST' | 'DE-SH' | 'DE-TH';
+
+export type NeighborhoodAssistanceRule = {
+  state_code: NeighborhoodStateCode;
+  state_name: string;
+  configuration_status: 'configured' | 'not_configured';
+  source_url: string | null;
+  effective_from: string | null;
+  source_checked_at: string | null;
+  rule_payload: Record<string, unknown>;
+  updated_at: string;
+};
+
+export type NeighborhoodReviewStatus = 'pending' | 'reviewed' | 'needs_changes';
+export type NeighborhoodTrainingPath = 'course' | 'info';
+
+export type NeighborhoodVolunteerApplication = {
+  id: string;
+  volunteer_id: string;
+  recipient_id: string;
+  state_code: NeighborhoodStateCode;
+  volunteer_declared: boolean;
+  related_within_second_degree: boolean;
+  same_household: boolean;
+  is_registered_caregiver: boolean;
+  training_path: NeighborhoodTrainingPath;
+  training_confirmed: boolean;
+  insurer_data_match_consent: boolean;
+  supported_person_count: number;
+  review_status: NeighborhoodReviewStatus;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type NeighborhoodActivityType = 'companionship' | 'shopping' | 'walk' | 'household' | 'other';
+export type NeighborhoodInsurerStatus = 'pending' | 'confirmed' | 'declined';
+
+export type NeighborhoodAssistanceRecord = {
+  id: string;
+  application_id: string;
+  activity_date: string;
+  activity_type: NeighborhoodActivityType;
+  duration_minutes: number;
+  expense_amount: number;
+  expense_note: string | null;
+  insurer_confirmation_status: NeighborhoodInsurerStatus;
+  insurer_note: string | null;
+  created_at: string;
+};
+
+export type NeighborhoodDocumentType = 'training' | 'expense' | 'other';
+
+export type NeighborhoodAssistanceDocument = {
+  id: string;
+  application_id: string;
+  record_id: string | null;
+  uploaded_by: string;
+  document_type: NeighborhoodDocumentType;
+  storage_path: string;
+  title: string;
+  mime_type: string;
+  size_bytes: number;
+  status: 'quarantined' | 'available' | 'rejected';
+  created_at: string;
+};
