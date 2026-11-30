@@ -1,1 +1,0 @@
-import{O as e,an as t}from"./index-_S3PMR7x.js";import{n,t as r}from"./notification-preferences-Cgbe18fV.js";var i=t();function a(){return(0,i.jsxs)(`div`,{children:[(0,i.jsx)(e,{title:`Einstellungen`,text:`Ihre Kontaktdaten, damit Anbieter Sie bei Rückfragen erreichen.`}),(0,i.jsx)(n,{}),(0,i.jsx)(`div`,{className:`mt-10`,children:(0,i.jsx)(r,{})})]})}export{a as default};
