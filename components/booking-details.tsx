@@ -21,6 +21,8 @@ export function BookingTimeline({ events }: { events: BookingEvent[] }) {
 export type RecordWithHelper = ServiceRecord & { profiles: { full_name: string } | null };
 
 export const RECORD_SELECT = '*, profiles!service_records_helper_id_fkey(full_name)';
+export const FAMILY_RECORD_SELECT =
+  'id, appointment_id, helper_id, started_at, ended_at, tasks, status, released_at, profiles!service_records_helper_id_fkey(full_name)';
 
 export function ServiceRecordCard({ record, title, showStatus = false }: { record: RecordWithHelper; title?: string; showStatus?: boolean }) {
   const status = RECORD_STATUS[record.status];

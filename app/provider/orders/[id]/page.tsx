@@ -12,6 +12,7 @@ import { EmptyState, ErrorNotice, LoadingBlock } from '@/components/feedback';
 import { ServiceIcon } from '@/components/service-icon';
 import { StatusBadge } from '@/components/status-badge';
 import { CancelAppointmentButton, HelperSelect } from '@/components/provider/appointment-actions';
+import { BookingChangeRequestCard, type ProviderBookingChangeRequest } from '@/components/provider/booking-change-request-card';
 import { PROVIDER_BOOKING_SELECT, useTeam, type ProviderBooking } from '@/components/provider/data';
 import { useOrg } from '@/components/provider/org-context';
 import { ScheduleDialog } from '@/components/provider/schedule-dialog';
@@ -26,30 +27,33 @@ export default function ProviderOrderDetail() {
   const [booking, setBooking] = useState<ProviderBooking | null | undefined>(undefined);
   const [events, setEvents] = useState<BookingEvent[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [changeRequests, setChangeRequests] = useState<ProviderBookingChangeRequest[]>([]);
   const [failed, setFailed] = useState(false);
   const [note, setNote] = useState('');
   const [responding, setResponding] = useState<'accept' | 'reject' | null>(null);
 
   const load = useCallback(async () => {
     setFailed(false);
-    const [b, e, a] = await Promise.all([
+    const [b, e, a, requests] = await Promise.all([
       supabase.from('bookings').select(PROVIDER_BOOKING_SELECT).eq('id', id).eq('organization_id', orgId).maybeSingle(),
       supabase.from('booking_events').select('id, booking_id, event, detail, created_at').eq('booking_id', id).order('created_at'),
       supabase.from('appointments').select('*').eq('booking_id', id).order('starts_at'),
+      supabase.from('booking_change_requests').select('id, request_type, message, status, provider_response, created_at, responded_at').eq('booking_id', id).order('created_at', { ascending: false }),
     ]);
-    if (b.error || e.error || a.error) {
-      console.error('order detail failed', b.error ?? e.error ?? a.error);
+    if (b.error || e.error || a.error || requests.error) {
+      console.error('order detail failed', b.error ?? e.error ?? a.error ?? requests.error);
       setFailed(true);
       return;
     }
     setBooking(b.data as unknown as ProviderBooking | null);
     setEvents((e.data ?? []) as BookingEvent[]);
     setAppointments((a.data ?? []) as Appointment[]);
+    setChangeRequests((requests.data ?? []) as ProviderBookingChangeRequest[]);
   }, [id, orgId]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // This effect starts the provider order load; state changes happen after the Supabase requests settle.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { load(); }, [load]);
 
   const respond = async (accept: boolean) => {
     setResponding(accept ? 'accept' : 'reject');
@@ -116,6 +120,20 @@ export default function ProviderOrderDetail() {
             {booking.notes && <p className="mt-5 whitespace-pre-line rounded-2xl bg-secondary p-4">{booking.notes}</p>}
             {booking.provider_note && <p className="mt-4 text-muted-foreground"><span className="font-bold">Ihre Antwort:</span> {booking.provider_note}</p>}
           </section>
+
+          {changeRequests.length > 0 && (
+            <section className="rounded-3xl border bg-secondary/30 p-5 sm:p-6">
+              <div className="mb-4">
+                <h2 className="text-xl font-bold">Änderungsanfragen der Familie</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Anfragen werden nicht automatisch auf Termine oder wiederkehrende Aufträge angewendet.</p>
+              </div>
+              <div className="space-y-3">
+                {changeRequests.map((request) => (
+                  <BookingChangeRequestCard key={request.id} request={request} onResponded={load} />
+                ))}
+              </div>
+            </section>
+          )}
 
           <section>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

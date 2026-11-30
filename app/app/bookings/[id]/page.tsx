@@ -16,7 +16,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { BookingTimeline, RECORD_SELECT, ServiceRecordCard, type RecordWithHelper } from '@/components/booking-details';
+import { BookingTimeline, FAMILY_RECORD_SELECT, ServiceRecordCard, type RecordWithHelper } from '@/components/booking-details';
+import { BookingChangeRequests } from '@/components/family/booking-change-requests';
 import { BOOKING_SELECT, type BookingWithRefs } from '@/components/family/booking-row';
 import { EmptyState, ErrorNotice, LoadingBlock } from '@/components/feedback';
 import { ServiceIcon } from '@/components/service-icon';
@@ -33,6 +34,7 @@ export default function BookingDetailPage() {
   const [events, setEvents] = useState<BookingEvent[]>([]);
   const [appointments, setAppointments] = useState<AppointmentWithHelper[]>([]);
   const [records, setRecords] = useState<RecordWithHelper[]>([]);
+  const [canManage, setCanManage] = useState(false);
   const [failed, setFailed] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -51,9 +53,15 @@ export default function BookingDetailPage() {
       return;
     }
     const appts = (a.data ?? []) as unknown as AppointmentWithHelper[];
+    let manager = false;
+    if (b.data?.recipient_id) {
+      const permission = await supabase.rpc('can_manage_recipient', { p_recipient: b.data.recipient_id });
+      if (permission.error) console.error('recipient permission check failed', permission.error);
+      manager = permission.data === true;
+    }
     let recs: RecordWithHelper[] = [];
     if (appts.length) {
-      const r = await supabase.from('service_records').select(RECORD_SELECT).in('appointment_id', appts.map((x) => x.id)).eq('status', 'released');
+      const r = await supabase.from('service_records').select(FAMILY_RECORD_SELECT).in('appointment_id', appts.map((x) => x.id)).eq('status', 'released');
       if (r.error) console.error('records load failed', r.error);
       recs = (r.data ?? []) as unknown as RecordWithHelper[];
     }
@@ -61,11 +69,12 @@ export default function BookingDetailPage() {
     setEvents((e.data ?? []) as BookingEvent[]);
     setAppointments(appts);
     setRecords(recs);
+    setCanManage(manager);
   }, [id]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // This effect starts the booking data load; state changes happen after the Supabase requests settle.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { load(); }, [load]);
 
   const cancel = async () => {
     setCancelling(true);
@@ -86,7 +95,8 @@ export default function BookingDetailPage() {
   if (booking === null) return <EmptyState icon={ClipboardX} title="Anfrage nicht gefunden" text="Diese Anfrage existiert nicht oder Sie haben keinen Zugriff." />;
 
   const status = BOOKING_STATUS[booking.status];
-  const cancellable = booking.status === 'requested' || booking.status === 'confirmed';
+  const cancellable = canManage && (booking.status === 'requested' || booking.status === 'confirmed');
+  const recurring = booking.frequency !== 'once';
 
   return (
     <div>
@@ -163,17 +173,29 @@ export default function BookingDetailPage() {
           </section>
           {cancellable && (
             <Button variant="outline" size="lg" className="w-full border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => setCancelOpen(true)}>
-              Anfrage stornieren
+              {recurring ? 'Wiederkehrende Hilfe beenden' : 'Anfrage stornieren'}
             </Button>
           )}
         </aside>
       </div>
 
+      {(booking.status === 'requested' || booking.status === 'confirmed') && (
+        <div className="mt-8">
+          <BookingChangeRequests
+            bookingId={booking.id}
+            frequency={booking.frequency}
+            canManage={canManage}
+          />
+        </div>
+      )}
+
       <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Anfrage stornieren?</AlertDialogTitle>
-            <AlertDialogDescription>Der Anbieter wird informiert. Geplante Termine werden abgesagt.</AlertDialogDescription>
+            <AlertDialogTitle>{recurring ? 'Wiederkehrende Hilfe beenden?' : 'Anfrage stornieren?'}</AlertDialogTitle>
+            <AlertDialogDescription>
+              Der Anbieter wird informiert. {recurring ? 'Alle noch geplanten Termine dieser regelmäßigen Hilfe werden abgesagt.' : 'Geplante Termine werden abgesagt.'}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <Textarea maxLength={500} placeholder="Grund (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
           <AlertDialogFooter>

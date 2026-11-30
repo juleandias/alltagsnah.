@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FileText, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { RECORD_SELECT, ServiceRecordCard, type RecordWithHelper } from '@/components/booking-details';
+import { FAMILY_RECORD_SELECT, ServiceRecordCard, type RecordWithHelper } from '@/components/booking-details';
 import { EmptyState, ErrorNotice, LoadingBlock, PageHeader } from '@/components/feedback';
 import { DocumentVault } from '@/components/family/document-vault';
+import { FamilyNeighborhoodReceipts } from '@/components/family/neighborhood-receipts';
 import { supabase } from '@/lib/supabase';
 
 type Row = RecordWithHelper & {
@@ -20,7 +21,7 @@ export default function DocumentsPage() {
     setFailed(false);
     const { data, error } = await supabase
       .from('service_records')
-      .select(`${RECORD_SELECT}, appointments(bookings(care_recipients(full_name), service_categories(name), organizations(name)))`)
+      .select(`${FAMILY_RECORD_SELECT}, appointments(bookings(care_recipients(full_name), service_categories(name)))`)
       .eq('status', 'released')
       .order('started_at', { ascending: false });
     if (error) {
@@ -31,9 +32,9 @@ export default function DocumentsPage() {
     setRows((data ?? []) as unknown as Row[]);
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // This effect starts the released-document load; state changes happen after the Supabase request settles.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { load(); }, [load]);
 
   return (
     <div>
@@ -43,6 +44,7 @@ export default function DocumentsPage() {
         action={rows && rows.length > 0 ? <Button variant="outline" size="lg" onClick={() => window.print()}><Printer className="h-5 w-5" /> Drucken</Button> : undefined}
       />
       <DocumentVault />
+      <FamilyNeighborhoodReceipts />
       <h2 className="mb-4 mt-12 font-display text-2xl">Leistungsnachweise</h2>
       {failed ? (
         <ErrorNotice text="Die Leistungsnachweise konnten nicht geladen werden." onRetry={load} />
