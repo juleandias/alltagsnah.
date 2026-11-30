@@ -1,1 +1,0 @@
-import{an as e,sn as t}from"./index-_S3PMR7x.js";var n=e();function r(){return(0,n.jsx)(t,{to:`/helper/today`,replace:!0})}export{r as default};

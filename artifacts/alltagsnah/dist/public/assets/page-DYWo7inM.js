@@ -1,1 +1,0 @@
-import{t as e}from"./notification-inbox-DZ02W-Vx.js";import{an as t}from"./index-_S3PMR7x.js";var n=t(),r={title:`Benachrichtigungen`,description:`Ihre Teammitteilungen zu Terminen und Nachweisen.`};function i(){return(0,n.jsx)(e,{area:`provider`})}export{i as default,r as metadata};

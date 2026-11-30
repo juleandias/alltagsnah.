@@ -1,1 +1,0 @@
-import{nt as e,tt as t}from"./index-_S3PMR7x.js";function n(n,r){let i=e(n);return isNaN(r)?t(n,NaN):(r&&i.setDate(i.getDate()+r),i)}export{n as t};
