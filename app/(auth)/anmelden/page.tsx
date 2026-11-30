@@ -30,7 +30,30 @@ function SignInForm() {
       router.replace(`/anmelden/bestaetigen${next ? `?next=${encodeURIComponent(next)}` : ''}`);
       return;
     }
-    if (profile && profile.id === session.user.id) router.replace(landingPathFor(profile.account_type, next));
+    if (profile && profile.id === session.user.id) {
+      let active = true;
+      const redirect = async () => {
+        const { data, error: draftError } = await supabase.rpc('my_onboarding_draft');
+        if (!active) return;
+        if (draftError) {
+          console.error('onboarding status check failed', draftError);
+          const destination = next && !next.startsWith('/onboarding') ? next : null;
+          router.replace(`/onboarding${destination ? `?next=${encodeURIComponent(destination)}` : ''}`);
+          return;
+        }
+        const draft = data as { status?: string } | null;
+        if (draft?.status === 'in_progress') {
+          const destination = next && !next.startsWith('/onboarding') ? next : null;
+          router.replace(`/onboarding${destination ? `?next=${encodeURIComponent(destination)}` : ''}`);
+          return;
+        }
+        router.replace(landingPathFor(profile.account_type, next && !next.startsWith('/onboarding') ? next : null));
+      };
+      void redirect();
+      return () => {
+        active = false;
+      };
+    }
     else if (profileError) router.replace(next ?? '/app/dashboard');
   }, [loading, session, profile, profileError, mfaPending, next, router]);
 

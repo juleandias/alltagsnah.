@@ -9,7 +9,6 @@ import { ResendVerification, verificationRedirect } from '@/components/account/r
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { homePathFor } from '@/lib/access';
 import { passwordValid } from '@/lib/password';
 import { supabase } from '@/lib/supabase';
 import type { AccountType } from '@/lib/types';
@@ -69,7 +68,7 @@ function SignUpForm() {
       setBusy(false);
       return;
     }
-    router.replace(homePathFor(type));
+    router.replace('/onboarding');
   };
 
   if (sentTo) {

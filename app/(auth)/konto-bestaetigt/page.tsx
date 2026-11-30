@@ -26,8 +26,8 @@ export default function AccountConfirmedPage() {
       <div role="status">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700"><CheckCircle2 className="h-7 w-7" /></span>
         <h1 className="mt-5 font-display text-4xl">E-Mail bestätigt</h1>
-        <p className="mt-2 text-lg text-muted-foreground">Vielen Dank. Ihr Konto ist jetzt vollständig freigeschaltet.</p>
-        <Button asChild size="lg" className="mt-8 w-full"><Link href={homePathFor(profile?.account_type)}>Weiter zu meinem Bereich</Link></Button>
+        <p className="mt-2 text-lg text-muted-foreground">Vielen Dank. Ihre E-Mail-Adresse ist bestätigt. Als Nächstes richten Sie Ihren Zugang passend zu Ihrer Rolle ein.</p>
+        <Button asChild size="lg" className="mt-8 w-full"><Link href="/onboarding">Einrichtung fortsetzen</Link></Button>
       </div>
     );
   }
