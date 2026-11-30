@@ -1,0 +1,1 @@
+var e=`id, name, slug, description, street, postal_code, city, service_area, phone, email, status`;export{e as t};
