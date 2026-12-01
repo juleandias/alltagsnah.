@@ -1,0 +1,1 @@
+- [Supabase staging migrations](supabase-staging-migrations.md) — reach staging via eu-west-1 session pooler (direct host is IPv6); use npm supabase CLI v3, not Nix v2.
