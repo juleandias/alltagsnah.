@@ -17,6 +17,10 @@ import {
 import type { TeamMember } from '@/components/provider/data';
 import { supabase } from '@/lib/supabase';
 
+function isAppointmentConflict(error: { code?: string; message?: string }) {
+  return error.code === '23P01' || error.message?.includes('overlapping appointment');
+}
+
 export function HelperSelect({
   appointmentId,
   helperId,
@@ -36,7 +40,11 @@ export function HelperSelect({
     setBusy(false);
     if (error) {
       console.error('assign failed', error);
-      toast.error('Die Zuteilung hat nicht geklappt.');
+      toast.error(
+        isAppointmentConflict(error)
+          ? 'Dieser Helfer hat zu dieser Zeit bereits einen anderen Termin.'
+          : 'Die Zuteilung hat nicht geklappt.'
+      );
       return;
     }
     toast.success('Helfer/in zugeteilt.');

@@ -46,6 +46,7 @@ export function ScheduleDialog({ booking, team, onScheduled }: { booking: Bookin
     setSaving(true);
     const dates = seriesDates(date, booking.frequency, booking.frequency === 'once' ? 1 : count);
     let ok = 0;
+    let conflict = false;
     for (const d of dates) {
       const { error } = await supabase.rpc('schedule_appointment', {
         p_booking: booking.id,
@@ -55,16 +56,18 @@ export function ScheduleDialog({ booking, team, onScheduled }: { booking: Bookin
       });
       if (error) {
         console.error('schedule failed', error);
+        conflict = error.code === '23P01' || error.message?.includes('overlapping appointment') === true;
         break;
       }
       ok++;
     }
     setSaving(false);
     if (ok === 0) {
-      toast.error('Der Termin konnte nicht geplant werden.');
+      toast.error(conflict ? 'Der Helfer ist zu dieser Zeit bereits für einen anderen Termin eingeplant.' : 'Der Termin konnte nicht geplant werden.');
       return;
     }
-    if (ok < dates.length) toast.warning(`${ok} von ${dates.length} Terminen wurden geplant.`);
+    if (ok < dates.length && conflict) toast.warning(`${ok} von ${dates.length} Terminen wurden geplant. Ein weiterer Termin überschneidet sich mit einem anderen Einsatz.`);
+    else if (ok < dates.length) toast.warning(`${ok} von ${dates.length} Terminen wurden geplant.`);
     else toast.success(ok === 1 ? 'Termin geplant.' : `${ok} Termine geplant.`);
     setOpen(false);
     onScheduled();
