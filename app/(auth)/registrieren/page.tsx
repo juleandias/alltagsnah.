@@ -58,7 +58,9 @@ function SignUpForm() {
     if (err) {
       console.error('sign up failed', err);
       setError(
-        err.code === 'weak_password'
+        err.code === 'email_provider_disabled' || err.code === 'signup_disabled'
+          ? 'Die E-Mail-Registrierung ist für dieses Projekt derzeit nicht aktiviert.'
+          : err.code === 'weak_password'
           ? 'Dieses Passwort wird nicht akzeptiert. Bitte wählen Sie ein anderes.'
           : err.status === 429
             ? 'Zu viele Versuche. Bitte warten Sie einen Moment.'

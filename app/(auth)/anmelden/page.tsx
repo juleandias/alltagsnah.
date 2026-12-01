@@ -92,6 +92,8 @@ function SignInForm() {
       if (err.code === 'email_not_confirmed') {
         setUnconfirmed(true);
         setError('Ihre E-Mail-Adresse ist noch nicht bestätigt. Bitte öffnen Sie den Link aus unserer E-Mail.');
+      } else if (err.code === 'email_provider_disabled' || err.code === 'signup_disabled') {
+        setError('Die E-Mail-Anmeldung ist für dieses Projekt derzeit nicht aktiviert.');
       } else if (err.status === 429) {
         setError('Zu viele Anmeldeversuche. Bitte warten Sie einen Moment und versuchen Sie es dann erneut.');
       } else if (err.code === 'invalid_credentials' || err.status === 400) {

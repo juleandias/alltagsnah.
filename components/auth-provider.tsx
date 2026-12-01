@@ -119,6 +119,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .then(({ supabase }) => {
         if (!active) return;
         supabaseRef.current = supabase;
+        let authLoadTimer: number | undefined;
         void supabase.auth.getSession().then(async ({ data }) => {
           if (!active) return;
           setSession(data.session);
@@ -137,12 +138,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (event === 'SIGNED_OUT') signingOut.current = false;
           hadSession.current = !!next;
           setSession(next);
-          (async () => {
-            await loadUserData(next);
-            setLoading(false);
-          })();
+          if (authLoadTimer !== undefined) window.clearTimeout(authLoadTimer);
+          authLoadTimer = window.setTimeout(() => {
+            authLoadTimer = undefined;
+            if (!active) return;
+            void loadUserData(next)
+              .catch((error) => {
+                console.error('account data load failed', error);
+                if (active) setProfileError(true);
+              })
+              .finally(() => {
+                if (active) setLoading(false);
+              });
+          }, 0);
         });
         unsubscribe = () => sub.subscription.unsubscribe();
+        const unsubscribeWithTimerCleanup = unsubscribe;
+        unsubscribe = () => {
+          if (authLoadTimer !== undefined) window.clearTimeout(authLoadTimer);
+          unsubscribeWithTimerCleanup();
+        };
       })
       .catch((error) => {
         console.error('auth client initialization failed', error);
