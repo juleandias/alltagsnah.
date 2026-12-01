@@ -8,7 +8,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
   if (process.env.NODE_ENV === 'development' && !supabaseConfigured) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#fbf8f2] px-4">
+      <main id="inhalt" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-background px-4 focus:outline-none">
         <div className="max-w-xl rounded-3xl border bg-white p-8 text-center shadow-sm">
           <Logo href="/" />
           <h1 className="mt-8 font-display text-3xl">Anmeldung gerade nicht verfügbar</h1>

@@ -2,33 +2,43 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+  Alltagsnah design tokens
+  Warm ivory surfaces, deep forest/petrol primary, muted sage accents, charcoal text.
+  All text/background pairs below are chosen for WCAG AA contrast (≥ 4.5:1 for body text).
+*/
 @layer base {
   :root {
-    --background: 40 33% 98%;
-    --foreground: 165 28% 12%;
+    --background: 42 40% 97%;          /* warm ivory */
+    --foreground: 195 14% 13%;         /* charcoal */
     --card: 0 0% 100%;
-    --card-foreground: 165 28% 12%;
+    --card-foreground: 195 14% 13%;
     --popover: 0 0% 100%;
-    --popover-foreground: 165 28% 12%;
-    --primary: 166 64% 24%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 38 45% 93%;
-    --secondary-foreground: 165 28% 14%;
-    --muted: 40 20% 94%;
-    --muted-foreground: 165 10% 36%;
-    --accent: 160 32% 93%;
-    --accent-foreground: 166 64% 18%;
-    --destructive: 0 72% 46%;
+    --popover-foreground: 195 14% 13%;
+    --primary: 170 55% 21%;            /* deep forest / petrol */
+    --primary-foreground: 42 60% 98%;
+    --secondary: 40 42% 92%;           /* soft cream */
+    --secondary-foreground: 195 14% 15%;
+    --muted: 40 22% 93%;
+    --muted-foreground: 195 8% 35%;
+    --accent: 140 20% 90%;             /* muted sage */
+    --accent-foreground: 165 45% 18%;
+    --sage: 145 16% 62%;
+    --destructive: 0 68% 44%;
     --destructive-foreground: 0 0% 100%;
-    --border: 40 18% 86%;
-    --input: 40 14% 80%;
-    --ring: 166 64% 30%;
-    --chart-1: 166 64% 30%;
-    --chart-2: 22 78% 52%;
-    --chart-3: 42 90% 50%;
-    --chart-4: 200 60% 40%;
-    --chart-5: 140 45% 40%;
+    --success: 152 55% 28%;
+    --warning: 36 92% 32%;
+    --info: 200 62% 32%;
+    --border: 40 16% 85%;
+    --input: 40 12% 76%;
+    --ring: 170 60% 28%;
+    --chart-1: 170 55% 28%;
+    --chart-2: 22 70% 50%;
+    --chart-3: 42 85% 48%;
+    --chart-4: 200 55% 38%;
+    --chart-5: 145 30% 45%;
     --radius: 0.875rem;
+    --shadow-color: 170 30% 15%;
   }
 }
 
@@ -39,16 +49,41 @@
   html {
     font-size: 17px;
     scroll-behavior: smooth;
+    scroll-padding-top: 6rem;
   }
   body {
     @apply bg-background text-foreground antialiased;
-    line-height: 1.5;
+    line-height: 1.55;
+    font-feature-settings: 'kern', 'liga';
   }
   h1, h2, h3, h4 {
-    line-height: 1.2;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  ::selection {
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
   }
   :focus-visible {
     @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+}
+
+@layer components {
+  /* Section eyebrow label used across public pages */
+  .eyebrow {
+    @apply text-sm font-bold uppercase tracking-[0.16em] text-primary/80;
+  }
+  /* Neutral elevated surface. Do not nest surfaces inside surfaces. */
+  .surface {
+    @apply rounded-2xl border bg-card shadow-soft;
+  }
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-primary focus:px-5 focus:py-3 focus:font-bold focus:text-primary-foreground focus:shadow-lift;
   }
 }
 
@@ -57,7 +92,7 @@
     font-family: var(--font-display), Georgia, serif;
   }
   .animate-fade-up {
-    animation: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .grain {
     background-image: radial-gradient(hsl(var(--foreground) / 0.035) 1px, transparent 1px);
@@ -68,7 +103,7 @@
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(16px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -77,8 +112,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

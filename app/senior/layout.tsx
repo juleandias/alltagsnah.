@@ -128,7 +128,7 @@ export default function SeniorLayout({ children }: { children: React.ReactNode }
         )}
       </header>
 
-      <main className={cn('mx-auto max-w-4xl px-4 pt-8 sm:px-6', showNav ? 'pb-36 sm:pb-16' : 'pb-16')}>
+      <main id="inhalt" tabIndex={-1} className={cn('mx-auto max-w-4xl px-4 pt-8 focus:outline-none sm:px-6', showNav ? 'pb-36 sm:pb-16' : 'pb-16')}>
         <div className="animate-fade-up">{content}</div>
       </main>
 

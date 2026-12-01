@@ -14,8 +14,11 @@ const LINKS = [
   { href: '/hilfe-finden', label: 'Hilfe finden' },
   { href: '/anbieter', label: 'Anbieter' },
   { href: '/so-funktionierts', label: "So funktioniert's" },
+  { href: '/#helfer', label: 'Helfer werden' },
   { href: '/fuer-anbieter', label: 'Für Anbieter' },
 ];
+
+const isCurrent = (pathname: string, href: string) => !href.includes('#') && pathname.startsWith(href);
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -36,19 +39,20 @@ export function SiteHeader() {
     <header
       className={cn(
         'sticky top-0 z-40 border-b transition-all duration-300',
-        scrolled || open ? 'border-border bg-background/95 shadow-sm backdrop-blur' : 'border-transparent bg-background'
+        scrolled || open ? 'border-border bg-background/95 shadow-soft backdrop-blur' : 'border-transparent bg-background'
       )}
     >
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-4 sm:px-6">
+      <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between px-4 sm:px-6">
         <Logo />
-        <nav className="hidden items-center gap-1 lg:flex">
+        <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Hauptnavigation">
           {LINKS.map((l) => (
             <Link
               key={l.href}
               href={l.href}
+              aria-current={isCurrent(pathname, l.href) ? 'page' : undefined}
               className={cn(
-                'rounded-xl px-4 py-2 font-bold transition-colors hover:bg-accent hover:text-accent-foreground',
-                pathname.startsWith(l.href) ? 'text-primary' : 'text-foreground/80'
+                'rounded-xl px-3.5 py-2 font-bold transition-colors hover:bg-accent hover:text-accent-foreground',
+                isCurrent(pathname, l.href) ? 'text-primary' : 'text-foreground/75'
               )}
             >
               {l.label}
@@ -72,19 +76,20 @@ export function SiteHeader() {
           )}
         </div>
         <button
-          className="rounded-xl p-2 hover:bg-muted lg:hidden"
+          className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-muted lg:hidden"
           onClick={() => setOpen((v) => !v)}
           aria-label={open ? 'Menü schließen' : 'Menü öffnen'}
           aria-expanded={open}
+          aria-controls="mobile-menu"
         >
           {open ? <X className="h-7 w-7" /> : <Menu className="h-7 w-7" />}
         </button>
       </div>
       {open && (
-        <div className="animate-fade-up border-t px-4 pb-6 pt-2 lg:hidden">
-          <nav className="flex flex-col">
+        <div id="mobile-menu" className="animate-fade-up border-t px-4 pb-6 pt-2 lg:hidden">
+          <nav className="flex flex-col" aria-label="Hauptnavigation">
             {LINKS.map((l) => (
-              <Link key={l.href} href={l.href} className="rounded-xl px-3 py-4 text-lg font-bold hover:bg-accent">
+              <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-xl px-3 py-3.5 text-lg font-bold hover:bg-accent">
                 {l.label}
               </Link>
             ))}

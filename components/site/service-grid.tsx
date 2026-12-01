@@ -43,7 +43,7 @@ export function ServiceGrid() {
           <Link
             key={c.id}
             href={`/hilfe-finden?leistung=${c.slug}`}
-            className="group relative overflow-hidden rounded-3xl border bg-white p-7 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-primary/5"
+            className="group relative overflow-hidden rounded-2xl border bg-card p-7 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lift"
           >
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-primary transition-colors duration-300 group-hover:bg-primary group-hover:text-primary-foreground">
               <ServiceIcon name={c.icon} className="h-7 w-7" />
@@ -53,7 +53,7 @@ export function ServiceGrid() {
             <ArrowUpRight className="absolute right-6 top-6 h-6 w-6 text-muted-foreground transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
           </Link>
         ) : (
-          <div key={i} className="h-56 animate-pulse rounded-3xl bg-muted" />
+          <div key={i} className="h-56 animate-pulse rounded-2xl bg-muted" />
         )
       )}
     </div>

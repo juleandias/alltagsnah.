@@ -12,7 +12,7 @@ export function ProviderCard({ provider, categories }: { provider: ProviderWithS
   return (
     <Link
       href={`/anbieter/${provider.slug}`}
-      className="group flex flex-col rounded-3xl border bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-primary/5"
+      className="group flex flex-col rounded-2xl border bg-card p-6 transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lift"
     >
       <div className="flex items-start justify-between gap-4">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-secondary font-display text-2xl text-primary">

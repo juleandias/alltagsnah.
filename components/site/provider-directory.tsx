@@ -63,7 +63,7 @@ export function ProviderDirectory({ initialCategory }: { initialCategory?: strin
 
   return (
     <div>
-      <div className="flex flex-col gap-4 rounded-3xl border bg-white p-4 sm:p-5">
+      <div className="flex flex-col gap-4 rounded-2xl border bg-card p-4 sm:p-5">
         <div className="relative">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -142,7 +142,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       aria-pressed={active}
       className={cn(
         'inline-flex items-center gap-2 rounded-full border px-4 py-2 font-bold transition-all duration-200',
-        active ? 'border-primary bg-primary text-primary-foreground' : 'bg-white hover:border-primary/40 hover:bg-accent'
+        active ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:border-primary/40 hover:bg-accent'
       )}
     >
       {children}

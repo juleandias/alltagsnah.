@@ -1,5 +1,5 @@
 import './globals.css';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Atkinson_Hyperlegible, Fraunces } from 'next/font/google';
 import { AuthProvider } from '@/components/auth-provider';
 import { Toaster } from '@/components/ui/sonner';
@@ -15,10 +15,13 @@ export const metadata: Metadata = {
   description:
     'Alltagshilfe Rheine: Hilfe im Haushalt, Einkaufen, Begleitung und Entlastung für Senioren und Angehörige – geprüfte Anbieter aus Rheine, Neuenkirchen und Hörstel.',
   manifest: '/manifest.json',
-  themeColor: '#16624f',
   openGraph: {
     images: [{ url: '/hero-care.webp' }],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#18534a',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -29,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="de">
       <body className={`${sans.variable} ${display.variable} font-sans`}>
+        <a href="#inhalt" className="skip-link">Zum Inhalt springen</a>
         {process.env.NODE_ENV === 'development' && !supabaseConfigured && (
           <div role="status" className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-sm text-amber-950">
             Vorschau eingeschränkt: Supabase ist nicht konfiguriert. Anmeldung und geschützte Bereiche sind derzeit nicht verfügbar.

@@ -151,7 +151,7 @@ function OnboardingView() {
   }
 
   return (
-    <main className="min-h-screen bg-[#fbf8f2] px-4 py-6 sm:px-8 sm:py-10">
+    <main id="inhalt" tabIndex={-1} className="min-h-screen focus:outline-none bg-background px-4 py-6 sm:px-8 sm:py-10">
       <div className="mx-auto mb-8 max-w-5xl">
         <Logo href="/" />
       </div>

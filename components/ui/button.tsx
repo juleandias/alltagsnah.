@@ -9,19 +9,25 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:shadow-md',
+        // Primary: one main action per view.
+        default: 'bg-primary text-primary-foreground shadow-soft hover:bg-primary/90 hover:shadow-lift',
+        // Destructive: irreversible actions, ideally behind a confirmation dialog.
         destructive:
-          'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+          'bg-destructive text-destructive-foreground shadow-soft hover:bg-destructive/90',
+        // Secondary (outlined): alternative actions next to a primary button.
         outline:
-          'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
+          'border border-input bg-card text-foreground hover:border-primary/40 hover:bg-accent hover:text-accent-foreground',
+        // Soft secondary on tinted backgrounds.
         secondary:
-          'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-accent-foreground',
+          'bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground',
+        // Tertiary: low-emphasis text action in brand color.
+        tertiary: 'text-primary hover:bg-accent hover:text-accent-foreground',
+        ghost: 'text-foreground/80 hover:bg-accent hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
         default: 'h-11 px-5 py-2',
-        sm: 'h-9 rounded-lg px-3 text-sm',
+        sm: 'h-10 rounded-lg px-3.5 text-sm',
         lg: 'h-13 min-h-[3.25rem] px-7 text-base',
         icon: 'h-11 w-11',
       },

@@ -15,7 +15,7 @@ const FAMILY_STEPS = [
 export default function HowItWorksPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:py-16">
-      <p className="font-bold uppercase tracking-widest text-clay-600">So funktioniert&apos;s</p>
+      <p className="eyebrow">So funktioniert&apos;s</p>
       <h1 className="mt-3 font-display text-4xl sm:text-5xl">Einfach für Familien. Verlässlich für alle.</h1>
       <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
         Ob Sie für Ihre Mutter Hilfe organisieren oder selbst Unterstützung suchen – so läuft es ab.
@@ -27,7 +27,7 @@ export default function HowItWorksPage() {
             <span className="relative z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md">
               <s.icon className="h-6 w-6" />
             </span>
-            <div className="flex-1 rounded-2xl border bg-white p-6">
+            <div className="flex-1 rounded-2xl border bg-card p-6">
               <p className="text-sm font-bold text-clay-600">Schritt {i + 1}</p>
               <h2 className="mt-1 text-xl font-bold">{s.title}</h2>
               <p className="mt-1 text-muted-foreground">{s.text}</p>
@@ -37,7 +37,7 @@ export default function HowItWorksPage() {
       </ol>
 
       <div className="mt-16 grid gap-6 md:grid-cols-2">
-        <div className="rounded-3xl bg-secondary p-8">
+        <div className="rounded-2xl bg-secondary p-8">
           <KeyRound className="h-8 w-8 text-primary" />
           <h2 className="mt-4 font-display text-2xl">Gemeinsam organisieren</h2>
           <p className="mt-2 text-foreground/80">
@@ -45,7 +45,7 @@ export default function HowItWorksPage() {
             oder nur zum Ansehen. Niemand wird automatisch zum Besitzer aller Daten.
           </p>
         </div>
-        <div className="rounded-3xl bg-secondary p-8">
+        <div className="rounded-2xl bg-secondary p-8">
           <HandHeart className="h-8 w-8 text-primary" />
           <h2 className="mt-4 font-display text-2xl">Gemacht für jedes Alter</h2>
           <p className="mt-2 text-foreground/80">

@@ -24,7 +24,7 @@ export default function ForProvidersPage() {
     <>
       <section className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:py-20">
         <div>
-          <p className="font-bold uppercase tracking-widest text-clay-600">Für Anbieter</p>
+          <p className="eyebrow">Für Anbieter</p>
           <h1 className="mt-3 font-display text-4xl sm:text-5xl lg:text-6xl">Mehr Zeit für Menschen. Weniger für Papier.</h1>
           <p className="mt-5 text-lg text-muted-foreground">
             Die Software für Alltagshilfe-Dienste im Münsterland: Kundenanfragen, Einsatzplanung, Helfer und
@@ -36,15 +36,15 @@ export default function ForProvidersPage() {
             </Button>
           </div>
         </div>
-        <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] shadow-xl">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-[1.75rem] shadow-lift">
           <Image src="/provider-team.webp" alt="Team eines Alltagshilfe-Dienstes plant Einsätze am Tablet" fill className="object-cover" sizes="(min-width: 1024px) 50vw, 100vw" />
         </div>
       </section>
 
-      <section className="border-y bg-white py-20">
+      <section className="border-y bg-card py-20">
         <div className="mx-auto grid max-w-7xl gap-5 px-4 sm:px-6 md:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((f) => (
-            <div key={f.title} className="rounded-3xl border p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+            <div key={f.title} className="rounded-2xl border p-7 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift">
               <f.icon className="h-8 w-8 text-primary" />
               <h2 className="mt-4 text-xl font-bold">{f.title}</h2>
               <p className="mt-2 text-muted-foreground">{f.text}</p>
@@ -60,7 +60,7 @@ export default function ForProvidersPage() {
         </p>
         <div className="mt-12 grid gap-6 lg:grid-cols-3">
           {PLANS.map((p) => (
-            <div key={p.name} className={`flex flex-col rounded-3xl border p-8 ${p.highlight ? 'border-primary bg-primary text-primary-foreground shadow-xl' : 'bg-white'}`}>
+            <div key={p.name} className={`flex flex-col rounded-2xl border p-8 ${p.highlight ? 'border-primary bg-primary text-primary-foreground shadow-lift' : 'bg-card'}`}>
               <h3 className="text-xl font-bold">{p.name}</h3>
               <p className="mt-4 font-display text-5xl">{p.price}</p>
               <p className={p.highlight ? 'text-white/80' : 'text-muted-foreground'}>{p.note}</p>
@@ -72,7 +72,7 @@ export default function ForProvidersPage() {
                 ))}
               </ul>
               {p.highlight && (
-                <Button asChild size="lg" className="mt-8 bg-white text-primary hover:bg-white/90">
+                <Button asChild size="lg" className="mt-8 bg-card text-primary hover:bg-card/90">
                   <Link href="/registrieren?typ=anbieter">Jetzt starten</Link>
                 </Button>
               )}
