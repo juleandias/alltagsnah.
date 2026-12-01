@@ -6,7 +6,7 @@ import { ArrowLeft, KeyRound, Loader as Loader2, MailCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseConfigured } from '@/lib/supabase';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -16,6 +16,10 @@ export default function ForgotPasswordPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!supabaseConfigured) {
+      setError('Das Zurücksetzen des Passworts ist in dieser Umgebung nicht eingerichtet.');
+      return;
+    }
     setBusy(true);
     setError('');
     const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
@@ -49,13 +53,18 @@ export default function ForgotPasswordPage() {
       ) : (
         <>
           <p className="mt-2 text-lg text-muted-foreground">Geben Sie Ihre E-Mail-Adresse ein. Wir schicken Ihnen einen Link, mit dem Sie ein neues Passwort festlegen.</p>
+          {!supabaseConfigured && (
+            <p className="mt-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">
+              Das Zurücksetzen des Passworts ist in dieser Umgebung nicht eingerichtet.
+            </p>
+          )}
           <form onSubmit={submit} className="mt-8 space-y-5">
             <div className="space-y-2">
               <Label htmlFor="email" className="text-base font-bold">E-Mail-Adresse</Label>
               <Input id="email" type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-red-800">{error}</p>}
-            <Button type="submit" size="lg" className="w-full" disabled={busy}>
+            <Button type="submit" size="lg" className="w-full" disabled={busy || !supabaseConfigured}>
               {busy && <Loader2 className="h-5 w-5 animate-spin" />} Link anfordern
             </Button>
           </form>

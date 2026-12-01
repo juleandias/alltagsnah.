@@ -52,7 +52,7 @@ BEGIN
     WHEN 'family' THEN ARRAY['fullName','phone','recipientName','recipientCity']
     WHEN 'helper' THEN ARRAY['fullName','phone']
     WHEN 'provider' THEN ARRAY[
-      'fullName','phone','providerName','providerStreet','providerPostalCode',
+      'fullName','phone','providerName','providerPostalCode',
       'providerCity','providerServiceArea','providerPhone','providerEmail','providerDescription'
     ]
     ELSE NULL
@@ -66,7 +66,7 @@ BEGIN
     v_max := CASE
       WHEN v_key IN ('fullName','recipientName','providerName') THEN 120
       WHEN v_key IN ('phone','providerPhone') THEN 40
-      WHEN v_key IN ('street','providerStreet') THEN 160
+      WHEN v_key = 'street' THEN 160
       WHEN v_key IN ('postalCode','providerPostalCode') THEN 10
       WHEN v_key IN ('city','recipientCity','providerCity') THEN 80
       WHEN v_key = 'providerServiceArea' THEN 300
@@ -101,6 +101,7 @@ BEGIN
   FROM public.onboarding_drafts
   WHERE user_id = auth.uid();
   IF NOT FOUND THEN RETURN NULL; END IF;
+  IF coalesce((public.my_admin_status()->>'is_admin')::boolean, false) THEN RETURN NULL; END IF;
   RETURN jsonb_build_object(
     'status', v_draft.status,
     'current_step', v_draft.current_step,
@@ -125,6 +126,7 @@ DECLARE
   v_draft public.onboarding_drafts%ROWTYPE;
 BEGIN
   IF v_uid IS NULL OR v_role IS NULL THEN RAISE EXCEPTION 'Not authorized'; END IF;
+  IF coalesce((public.my_admin_status()->>'is_admin')::boolean, false) THEN RAISE EXCEPTION 'Not authorized'; END IF;
   IF p_step IS NULL OR p_step NOT BETWEEN 0 AND 2 THEN RAISE EXCEPTION 'Invalid onboarding step'; END IF;
   v_data := public.onboarding_clean_data(p_data, v_role);
 
@@ -134,7 +136,7 @@ BEGIN
     current_step = EXCLUDED.current_step,
     draft_data = EXCLUDED.draft_data,
     updated_at = now()
-  WHERE public.onboarding_drafts.status = 'in_progress'
+  WHERE onboarding_drafts.status = 'in_progress'
   RETURNING * INTO v_draft;
 
   IF NOT FOUND THEN RAISE EXCEPTION 'Onboarding is already completed'; END IF;
@@ -168,6 +170,7 @@ DECLARE
   v_join_code text := upper(btrim(coalesce(p_join_code, '')));
 BEGIN
   IF v_uid IS NULL OR v_role IS NULL THEN RAISE EXCEPTION 'Not authorized'; END IF;
+  IF coalesce((public.my_admin_status()->>'is_admin')::boolean, false) THEN RAISE EXCEPTION 'Not authorized'; END IF;
   SELECT status INTO v_status
   FROM public.onboarding_drafts
   WHERE user_id = v_uid
@@ -226,7 +229,7 @@ BEGIN
     v_org := public.create_organization(
       left(v_name, 120),
       left(btrim(coalesce(v_data->>'providerDescription', '')), 1200),
-      left(btrim(coalesce(v_data->>'providerStreet', '')), 160),
+      '',
       v_postal_code,
       left(v_city, 80),
       left(btrim(coalesce(v_data->>'providerServiceArea', '')), 300),

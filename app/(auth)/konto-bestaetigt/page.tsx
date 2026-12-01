@@ -6,14 +6,18 @@ import { CircleCheck as CheckCircle2, Loader as Loader2, TriangleAlert as AlertT
 import { ResendVerification } from '@/components/account/resend-verification';
 import { useAuth } from '@/components/auth-provider';
 import { Button } from '@/components/ui/button';
-import { homePathFor } from '@/lib/access';
 import { readAuthLinkProblem, type LinkProblem } from '@/lib/auth-link';
 
 export default function AccountConfirmedPage() {
-  const { session, profile, loading } = useAuth();
+  const { session, loading } = useAuth();
   const [problem, setProblem] = useState<LinkProblem>(null);
 
-  useEffect(() => setProblem(readAuthLinkProblem()), []);
+  useEffect(() => {
+    const nextProblem = readAuthLinkProblem();
+    if (!nextProblem) return;
+    const handle = window.setTimeout(() => setProblem(nextProblem), 0);
+    return () => window.clearTimeout(handle);
+  }, []);
 
   const confirmed = !!session?.user.email_confirmed_at;
 

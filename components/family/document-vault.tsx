@@ -12,6 +12,7 @@ import { useAuth } from '@/components/auth-provider';
 import { EmptyState, ErrorNotice, LoadingBlock } from '@/components/feedback';
 import { formatDate } from '@/lib/format';
 import { fetchRecipientRefs, type RecipientRef } from '@/lib/queries';
+import { documentScanLabel, type MalwareScanStatus } from '@/lib/document-security';
 import { supabase } from '@/lib/supabase';
 
 const CATEGORIES: Record<string, string> = {
@@ -25,7 +26,7 @@ const CATEGORIES: Record<string, string> = {
 const MIME = ['application/pdf', 'image/jpeg', 'image/png'];
 const MAX_BYTES = 10 * 1024 * 1024;
 
-type Doc = { id: string; recipient_id: string; category: string; title: string; storage_path: string; mime_type: string; size_bytes: number; retention_until: string | null; created_at: string; status: 'quarantined' | 'available' | 'rejected' };
+type Doc = { id: string; recipient_id: string; category: string; title: string; storage_path: string; mime_type: string; size_bytes: number; retention_until: string | null; created_at: string; status: 'quarantined' | 'available' | 'rejected'; malware_scan_status: MalwareScanStatus };
 
 const REJECTION_TEXT: Record<string, string> = {
   signature_mismatch: 'Der Dateiinhalt passt nicht zum Dateityp. Bitte laden Sie eine echte PDF-, JPG- oder PNG-Datei hoch.',
@@ -34,13 +35,13 @@ const REJECTION_TEXT: Record<string, string> = {
   malware_detected: 'Die Datei wurde von der Virenprüfung abgelehnt.',
 };
 
-async function verifyDocument(id: string): Promise<{ status?: string; reason?: string }> {
+async function verifyDocument(id: string): Promise<{ status?: string; reason?: string; scan?: MalwareScanStatus }> {
   const { data, error } = await supabase.functions.invoke('document-verify', { body: { document_id: id } });
   if (error) {
     console.error('document verification failed', error);
     return {};
   }
-  return (data ?? {}) as { status?: string; reason?: string };
+  return (data ?? {}) as { status?: string; reason?: string; scan?: MalwareScanStatus };
 }
 
 function sizeLabel(bytes: number) {
@@ -63,15 +64,15 @@ export function DocumentVault() {
 
   const load = useCallback(async () => {
     if (!uid) return;
-    setFailed(false);
     try {
       const [refs, list] = await Promise.all([
         fetchRecipientRefs(uid),
-        supabase.from('documents').select('id, recipient_id, category, title, storage_path, mime_type, size_bytes, retention_until, created_at, status').order('created_at', { ascending: false }).limit(200),
+        supabase.from('documents').select('id, recipient_id, category, title, storage_path, mime_type, size_bytes, retention_until, created_at, status, malware_scan_status').order('created_at', { ascending: false }).limit(200),
       ]);
       if (list.error) throw list.error;
       setRecipients(refs);
       setDocs((list.data ?? []) as Doc[]);
+      setFailed(false);
       setRecipientId((cur) => cur || refs.find((r) => r.canManage)?.id || '');
     } catch (err) {
       console.error('documents vault load failed', err);
@@ -80,6 +81,8 @@ export function DocumentVault() {
   }, [uid]);
 
   useEffect(() => {
+    // Remote results update this screen after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
 
@@ -119,7 +122,9 @@ export function DocumentVault() {
       return;
     }
     const result = await verifyDocument(docId);
-    if (result.status === 'available') toast.success('Dokument geprüft und gespeichert.');
+    if (result.status === 'available' && result.scan === 'clean') toast.success('Dateiinhalt und Virenprüfung waren erfolgreich.');
+    else if (result.status === 'available' && result.scan === 'not_configured') toast.info('Dateiinhalt geprüft. Eine Virenprüfung war nicht konfiguriert und wurde nicht durchgeführt.');
+    else if (result.status === 'available') toast.info('Dokument gespeichert. Der Status einer Virenprüfung ist nicht verfügbar.');
     else if (result.status === 'rejected') toast.error(REJECTION_TEXT[result.reason ?? ''] ?? 'Die Datei wurde bei der Sicherheitsprüfung abgelehnt.');
     else toast.info('Dokument gespeichert. Es wird noch geprüft und ist danach verfügbar.');
     setUploading(false);
@@ -131,7 +136,10 @@ export function DocumentVault() {
 
   const recheck = async (d: Doc) => {
     const result = await verifyDocument(d.id);
-    if (result.status === 'quarantined' || !result.status) toast.info('Die Prüfung ist noch nicht abgeschlossen.');
+    if (result.status === 'available' && result.scan === 'clean') toast.success('Die Virenprüfung war erfolgreich.');
+    else if (result.status === 'available' && result.scan === 'not_configured') toast.info('Dateiinhalt geprüft. Eine Virenprüfung wurde nicht durchgeführt.');
+    else if (result.status === 'rejected') toast.error(REJECTION_TEXT[result.reason ?? ''] ?? 'Die Datei wurde abgelehnt.');
+    else toast.info('Die Prüfung ist noch nicht abgeschlossen.');
     load();
   };
 
@@ -197,7 +205,7 @@ export function DocumentVault() {
             <Input id="doc-file" ref={fileInput} type="file" required accept="application/pdf,image/jpeg,image/png" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} />
           </div>
           <div className="flex items-center justify-between gap-4 sm:col-span-2">
-            <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock className="h-4 w-4" /> Privat gespeichert und vor der Freigabe geprüft. Links gelten nur 60 Sekunden.</p>
+            <p className="flex items-center gap-2 text-sm text-muted-foreground"><Lock className="h-4 w-4" /> Privat gespeichert. Eine Virenprüfung wird nur als erfolgreich angezeigt, wenn sie tatsächlich abgeschlossen wurde. Links gelten nur 60 Sekunden.</p>
             <Button type="submit" disabled={uploading || !file || !recipientId}>
               {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Hochladen
             </Button>
@@ -225,6 +233,9 @@ export function DocumentVault() {
                   <p className="truncate font-bold">{d.title}</p>
                   <p className="text-sm text-muted-foreground">
                     {CATEGORIES[d.category] ?? d.category} · {names.get(d.recipient_id) ?? 'Angehörige/r'} · {formatDate(d.created_at, 'd. MMM yyyy')} · {sizeLabel(d.size_bytes)}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-muted-foreground">
+                    {documentScanLabel(d.status, d.malware_scan_status)}
                   </p>
                 </div>
                 <div className="flex gap-2">

@@ -55,7 +55,6 @@ export default function AdminProvidersPage() {
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    setFailed(false);
     const { data, error } = await supabase.rpc('admin_list_organizations');
     if (error || !Array.isArray(data)) {
       console.error('admin orgs failed', error);
@@ -63,9 +62,12 @@ export default function AdminProvidersPage() {
       return;
     }
     setOrgs(data as AdminOrg[]);
+    setFailed(false);
   }, []);
 
   useEffect(() => {
+    // Remote results update this screen after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
 
@@ -135,6 +137,9 @@ export default function AdminProvidersPage() {
                   {o.email && <div className="flex min-w-0 items-center gap-2 break-all"><Mail className="h-4 w-4 shrink-0 text-primary" />{o.email}</div>}
                   <div className="flex items-center gap-2"><Wrench className="h-4 w-4 text-primary" />{o.service_count} Leistungen · {o.member_count} Mitglieder</div>
                 </dl>
+                <p className="mt-4 rounded-xl bg-secondary/70 px-4 py-3 text-sm leading-relaxed text-muted-foreground">
+                  Die Profilangaben stammen vom Anbieter. Der Status zeigt ausschließlich die Entscheidung des Plattformteams; er ersetzt keine behördliche oder rechtliche Prüfung.
+                </p>
                 {o.verification_note && <p className="mt-4 rounded-2xl bg-secondary p-3 text-sm"><span className="font-bold">Prüfnotiz:</span> {o.verification_note}</p>}
                 <div className="mt-5 flex flex-wrap gap-2">
                   {o.status !== 'active' && <Button onClick={() => open(o, 'active')}><CircleCheck className="h-4 w-4" /> Verifizieren</Button>}
@@ -157,7 +162,7 @@ export default function AdminProvidersPage() {
               </DialogHeader>
               <div className="space-y-2">
                 <Label htmlFor="note">Prüfnotiz (für den Anbieter sichtbar)</Label>
-                <Textarea id="note" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="z. B. Gewerbeanmeldung und Anerkennung nach § 45a SGB XI geprüft." />
+                <Textarea id="note" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ergebnis und gegebenenfalls offene Punkte festhalten." />
               </div>
               <DialogFooter>
                 <Button variant="ghost" onClick={() => setAction(null)}>Abbrechen</Button>

@@ -18,6 +18,9 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const hasSupabaseConfig = Boolean(
+  process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim()
+);
 
 function sessionIdOf(accessToken: string | undefined) {
   try {
@@ -35,7 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [mfaPending, setMfaPending] = useState(false);
   const [lastEvent, setLastEvent] = useState<AuthChangeEvent | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(hasSupabaseConfig);
   const signingOut = useRef(false);
   const hadSession = useRef(false);
   const supabaseRef = useRef<SupabaseClient | null>(null);
@@ -106,12 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     let unsubscribe: (() => void) | undefined;
-    const hasSupabaseConfig = Boolean(
-      process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    );
-
     if (!hasSupabaseConfig) {
-      setLoading(false);
       return () => {
         active = false;
       };

@@ -5,7 +5,7 @@ import { Loader as Loader2, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseConfigured } from '@/lib/supabase';
 
 const COOLDOWN = 60;
 
@@ -27,6 +27,10 @@ export function ResendVerification({ email: initialEmail = '', askEmail = false 
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!supabaseConfigured) {
+      setMessage('E-Mail-Bestätigung ist in dieser Umgebung nicht eingerichtet.');
+      return;
+    }
     if (!email.trim()) return;
     setBusy(true);
     const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: verificationRedirect() } });
@@ -48,10 +52,11 @@ export function ResendVerification({ email: initialEmail = '', askEmail = false 
           <Input id="resend-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
       )}
-      <Button type="submit" variant="outline" size="lg" className="w-full" disabled={busy || wait > 0}>
+      <Button type="submit" variant="outline" size="lg" className="w-full" disabled={busy || wait > 0 || !supabaseConfigured}>
         {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <MailCheck className="h-5 w-5" />}
         {wait > 0 ? `Erneut senden in ${wait} s` : 'Bestätigungs-E-Mail erneut senden'}
       </Button>
+      {!supabaseConfigured && <p role="status" className="text-sm text-muted-foreground">E-Mail-Bestätigung ist in dieser Umgebung nicht eingerichtet.</p>}
       {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
     </form>
   );

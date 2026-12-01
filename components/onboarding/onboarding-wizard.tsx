@@ -124,6 +124,7 @@ export function OnboardingWizard({
 
   const update = (key: keyof OnboardingValues, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
+    setSaveNotice('');
     setErrors((current) => {
       if (!current[key]) return current;
       const next = { ...current };
@@ -148,6 +149,9 @@ export function OnboardingWizard({
       if (!values.recipientName.trim()) nextErrors.recipientName = 'Bitte ergänzen Sie den Namen oder löschen Sie den Ort.';
       if (!values.recipientCity.trim()) nextErrors.recipientCity = 'Bitte ergänzen Sie den Ort oder löschen Sie den Namen.';
     }
+    if (step === 1 && role === 'helper' && values.joinCode.trim() && !/^[a-z0-9-]{4,20}$/i.test(values.joinCode.trim())) {
+      nextErrors.joinCode = 'Der Team-Code muss 4 bis 20 Buchstaben, Ziffern oder Bindestriche enthalten.';
+    }
     if (step === 1 && role === 'provider') {
       if (values.providerName.trim().length < 2) nextErrors.providerName = 'Bitte geben Sie den Namen Ihres Dienstes ein.';
       if (!values.providerCity.trim()) nextErrors.providerCity = 'Bitte geben Sie den Ort Ihres Dienstes ein.';
@@ -165,6 +169,7 @@ export function OnboardingWizard({
   const goForward = async () => {
     if (!validateStep()) return;
     setCallbackError('');
+    setSaveNotice('');
     const nextStep = Math.min(2, step + 1);
     setSaveBusy(true);
     try {
@@ -184,6 +189,22 @@ export function OnboardingWizard({
     try {
       await onSave(values, step);
       setSaveNotice('Zwischenstand gespeichert. Bei Ihrer nächsten Anmeldung können Sie hier fortfahren.');
+    } catch {
+      setCallbackError('Speichern war gerade nicht möglich. Bitte versuchen Sie es erneut.');
+    } finally {
+      setSaveBusy(false);
+    }
+  };
+
+  const skipJoinCode = async () => {
+    update('joinCode', '');
+    setJoinCodeSkipped(true);
+    setErrors({});
+    setCallbackError('');
+    setSaveBusy(true);
+    try {
+      await onSave({ ...values, joinCode: '' }, 2);
+      setStepOverride(2);
     } catch {
       setCallbackError('Speichern war gerade nicht möglich. Bitte versuchen Sie es erneut.');
     } finally {
@@ -311,12 +332,12 @@ export function OnboardingWizard({
             className="sr-only"
             role="progressbar"
             aria-label="Fortschritt"
-            aria-valuemin={1}
-            aria-valuemax={steps.length}
-            aria-valuenow={step + 1}
-            aria-valuetext={`Schritt ${step + 1} von ${steps.length}: ${steps[step]}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+            aria-valuetext={`${progress} Prozent`}
           >
-            {progress} Prozent
+            {progress} %
           </div>
         </div>
       </header>
@@ -330,8 +351,8 @@ export function OnboardingWizard({
               <p className="mt-2 text-muted-foreground">Diese Angaben gehören zu Ihrem eigenen Zugang.</p>
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
-              {renderInput('fullName', 'Vor- und Nachname', { required: true, autoComplete: 'name', placeholder: 'Ihr Name' })}
-              {renderInput('phone', 'Telefonnummer', { required: true, type: 'tel', autoComplete: 'tel', placeholder: 'Zum Beispiel 0151 23456789', hint: 'Am besten eine Nummer, unter der wir Sie gut erreichen.' })}
+              {renderInput('fullName', 'Vor- und Nachname', { required: true, autoComplete: 'name', placeholder: 'Ihr Name', maxLength: 120 })}
+              {renderInput('phone', 'Telefonnummer', { required: true, type: 'tel', autoComplete: 'tel', placeholder: 'Zum Beispiel 0151 23456789', hint: 'Am besten eine Nummer, unter der wir Sie gut erreichen.', maxLength: 40 })}
             </div>
           </div>
         )}
@@ -347,9 +368,9 @@ export function OnboardingWizard({
               </div>
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
-              {renderInput('street', 'Straße und Hausnummer', { autoComplete: 'street-address', placeholder: 'Zum Beispiel Lindenweg 12', className: 'sm:col-span-2' })}
+              {renderInput('street', 'Straße und Hausnummer', { autoComplete: 'street-address', placeholder: 'Zum Beispiel Lindenweg 12', className: 'sm:col-span-2', maxLength: 160 })}
               {renderInput('postalCode', 'Postleitzahl', { required: true, autoComplete: 'postal-code', placeholder: '48431', maxLength: 5 })}
-              {renderInput('city', 'Ort', { required: true, autoComplete: 'address-level2', placeholder: 'Rheine' })}
+              {renderInput('city', 'Ort', { required: true, autoComplete: 'address-level2', placeholder: 'Rheine', maxLength: 80 })}
             </div>
           </div>
         )}
@@ -364,8 +385,8 @@ export function OnboardingWizard({
               </p>
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
-              {renderInput('recipientName', 'Name der Person', { autoComplete: 'off', placeholder: 'Optional' })}
-              {renderInput('recipientCity', 'Ort der Person', { autoComplete: 'off', placeholder: 'Optional' })}
+              {renderInput('recipientName', 'Name der Person', { autoComplete: 'off', placeholder: 'Optional', maxLength: 120 })}
+              {renderInput('recipientCity', 'Ort der Person', { autoComplete: 'off', placeholder: 'Optional', maxLength: 80 })}
             </div>
           </div>
         )}
@@ -380,17 +401,12 @@ export function OnboardingWizard({
               </p>
             </div>
             <div className="max-w-lg">
-              {renderInput('joinCode', 'Team-Code', { placeholder: 'Code eingeben', hint: 'Wenn Sie keinen Code haben, lassen Sie das Feld einfach leer.' })}
+              {renderInput('joinCode', 'Team-Code', { placeholder: 'Code eingeben', hint: 'Wenn Sie keinen Code haben, lassen Sie das Feld einfach leer.', maxLength: 20 })}
               <button
                 type="button"
-                onClick={() => {
-                  update('joinCode', '');
-                  setJoinCodeSkipped(true);
-                  setErrors({});
-                  setCallbackError('');
-                  setStepOverride(2);
-                }}
-                className="mt-5 inline-flex min-h-11 items-center rounded-lg px-1 font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                onClick={skipJoinCode}
+                disabled={busy}
+                className="mt-5 inline-flex min-h-14 items-center rounded-lg px-1 font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Ich habe keinen Team-Code
               </button>
@@ -408,13 +424,12 @@ export function OnboardingWizard({
               </p>
             </div>
             <div className="grid gap-5 sm:grid-cols-2">
-              {renderInput('providerName', 'Name des Dienstes', { required: true, placeholder: 'Zum Beispiel Alltagshilfe Sonnenschein', className: 'sm:col-span-2' })}
-              {renderInput('providerStreet', 'Straße und Hausnummer', { autoComplete: 'street-address', placeholder: 'Optional' })}
+              {renderInput('providerName', 'Name des Dienstes', { required: true, placeholder: 'Zum Beispiel Alltagshilfe Sonnenschein', className: 'sm:col-span-2', maxLength: 120 })}
               {renderInput('providerPostalCode', 'Postleitzahl', { autoComplete: 'postal-code', placeholder: '48431', maxLength: 5 })}
-              {renderInput('providerCity', 'Ort', { required: true, autoComplete: 'address-level2', placeholder: 'Rheine' })}
-              {renderInput('providerServiceArea', 'Einsatzgebiet', { placeholder: 'Zum Beispiel Rheine und Umgebung', className: 'sm:col-span-2' })}
-              {renderInput('providerPhone', 'Telefon des Dienstes', { type: 'tel', autoComplete: 'tel', placeholder: 'Optional' })}
-              {renderInput('providerEmail', 'E-Mail für Anfragen', { type: 'email', autoComplete: 'email', placeholder: 'Optional' })}
+              {renderInput('providerCity', 'Ort', { required: true, autoComplete: 'address-level2', placeholder: 'Rheine', maxLength: 80 })}
+              {renderInput('providerServiceArea', 'Einsatzgebiet', { placeholder: 'Zum Beispiel Rheine und Umgebung', className: 'sm:col-span-2', maxLength: 300 })}
+              {renderInput('providerPhone', 'Telefon des Dienstes', { type: 'tel', autoComplete: 'tel', placeholder: 'Optional', maxLength: 40 })}
+              {renderInput('providerEmail', 'E-Mail für Anfragen', { type: 'email', autoComplete: 'email', placeholder: 'Optional', maxLength: 200 })}
               <FieldFrame id="providerDescription" label="Kurzbeschreibung" hint="Was bieten Sie an? Bitte nennen Sie nur Informationen, die Familien bei der Orientierung helfen." className="sm:col-span-2">
                 <Textarea
                   id="providerDescription"
@@ -432,7 +447,7 @@ export function OnboardingWizard({
             <div className="mt-6 flex gap-3 rounded-2xl border border-primary/20 bg-accent/60 p-4">
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
               <p className="text-sm leading-relaxed">
-                Anbieterangaben sind zunächst selbst gemeldet und warten noch auf die Prüfung durch das Plattformteam.
+                Anbieterangaben sind zunächst selbst gemeldet und warten noch auf die Prüfung durch das Plattformteam. Bitte geben Sie hier keine Steuer-, Bank- oder Ausweisnummern ein. Falls Nachweise benötigt werden, werden sie getrennt und nach rechtlicher Prüfung angefragt.
               </p>
             </div>
           </div>
@@ -459,7 +474,7 @@ export function OnboardingWizard({
               <div className="mt-5 flex gap-3 rounded-2xl border border-primary/20 bg-accent/60 p-4">
                 <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
                 <p className="text-sm leading-relaxed">
-                  Ihr Anbieterprofil basiert auf Ihren Angaben und wartet nach dem Absenden noch auf die Prüfung durch das Plattformteam.
+                  Ihr Anbieterprofil basiert auf Ihren Angaben und wartet nach dem Absenden noch auf die Prüfung durch das Plattformteam. Diese Einrichtung verlangt keine Steuer-, Bank- oder Ausweisnummer.
                 </p>
               </div>
             )}
@@ -476,23 +491,23 @@ export function OnboardingWizard({
         <div className="mt-8 flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col-reverse gap-3 sm:flex-row">
             {step > 0 && (
-              <Button type="button" variant="outline" onClick={() => { setCallbackError(''); setStepOverride((current) => Math.max(0, (current ?? step) - 1)); }} disabled={busy}>
+              <Button type="button" variant="outline" onClick={() => { setCallbackError(''); setSaveNotice(''); setStepOverride((current) => Math.max(0, (current ?? step) - 1)); }} disabled={busy} className="min-h-14">
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                 Zurück
               </Button>
             )}
-            <Button type="button" variant="ghost" onClick={saveAndResume} disabled={busy} aria-label="Zwischenstand speichern und später fortfahren">
+            <Button type="button" variant="ghost" onClick={saveAndResume} disabled={busy} aria-label="Zwischenstand speichern und später fortfahren" className="min-h-14">
               {saveBusy || (saving && !completeBusy) ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
               Zwischenstand speichern
             </Button>
           </div>
           {step < 2 ? (
-            <Button type="button" onClick={goForward} disabled={busy} size="lg" className="w-full sm:w-auto">
+            <Button type="button" onClick={goForward} disabled={busy} size="lg" className="min-h-14 w-full sm:w-auto">
               Weiter
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Button>
           ) : (
-            <Button type="button" onClick={finish} disabled={busy} size="lg" className="w-full sm:w-auto">
+            <Button type="button" onClick={finish} disabled={busy} size="lg" className="min-h-14 w-full sm:w-auto">
               {completeBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className="h-4 w-4" aria-hidden="true" />}
               Einrichtung abschließen
             </Button>

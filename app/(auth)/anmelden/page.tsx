@@ -11,7 +11,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/components/auth-provider';
 import { landingPathFor, safeNext } from '@/lib/access';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseConfigured } from '@/lib/supabase';
+
+function afterOnboarding(target: string | null) {
+  if (!target) return null;
+  if (target.split('?')[0] !== '/onboarding') return target;
+  const nested = new URLSearchParams(target.split('?')[1] ?? '').get('next');
+  return safeNext(nested);
+}
 
 function SignInForm() {
   const router = useRouter();
@@ -33,21 +40,34 @@ function SignInForm() {
     if (profile && profile.id === session.user.id) {
       let active = true;
       const redirect = async () => {
-        const { data, error: draftError } = await supabase.rpc('my_onboarding_draft');
-        if (!active) return;
-        if (draftError) {
-          console.error('onboarding status check failed', draftError);
-          const destination = next && !next.startsWith('/onboarding') ? next : null;
+        try {
+          const { data: adminData, error: adminError } = await supabase.rpc('my_admin_status');
+          if (!active) return;
+          if (!adminError && (adminData as { is_admin?: boolean } | null)?.is_admin) {
+            router.replace(afterOnboarding(next) ?? '/admin');
+            return;
+          }
+          const { data, error: draftError } = await supabase.rpc('my_onboarding_draft');
+          if (!active) return;
+          if (draftError) {
+            console.error('onboarding status check failed', draftError);
+            const destination = afterOnboarding(next);
+            router.replace(`/onboarding${destination ? `?next=${encodeURIComponent(destination)}` : ''}`);
+            return;
+          }
+          const draft = data as { status?: string } | null;
+          if (draft?.status === 'in_progress') {
+            const destination = afterOnboarding(next);
+            router.replace(`/onboarding${destination ? `?next=${encodeURIComponent(destination)}` : ''}`);
+            return;
+          }
+          router.replace(landingPathFor(profile.account_type, afterOnboarding(next)));
+        } catch (redirectError) {
+          if (!active) return;
+          console.error('onboarding status lookup failed', redirectError);
+          const destination = afterOnboarding(next);
           router.replace(`/onboarding${destination ? `?next=${encodeURIComponent(destination)}` : ''}`);
-          return;
         }
-        const draft = data as { status?: string } | null;
-        if (draft?.status === 'in_progress') {
-          const destination = next && !next.startsWith('/onboarding') ? next : null;
-          router.replace(`/onboarding${destination ? `?next=${encodeURIComponent(destination)}` : ''}`);
-          return;
-        }
-        router.replace(landingPathFor(profile.account_type, next && !next.startsWith('/onboarding') ? next : null));
       };
       void redirect();
       return () => {
@@ -59,6 +79,10 @@ function SignInForm() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!supabaseConfigured) {
+      setError('Die Anmeldung ist in dieser Umgebung nicht eingerichtet.');
+      return;
+    }
     setBusy(true);
     setError('');
     setUnconfirmed(false);
@@ -83,6 +107,11 @@ function SignInForm() {
     <>
       <h1 className="font-display text-4xl">Willkommen zurück</h1>
       <p className="mt-2 text-lg text-muted-foreground">Melden Sie sich mit Ihrer E-Mail-Adresse an.</p>
+      {!supabaseConfigured && (
+        <p className="mt-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">
+          Die Anmeldung ist in dieser Umgebung nicht eingerichtet.
+        </p>
+      )}
       <form onSubmit={submit} className="mt-8 space-y-5">
         <div className="space-y-2">
           <Label htmlFor="email" className="text-base font-bold">E-Mail-Adresse</Label>
@@ -98,7 +127,7 @@ function SignInForm() {
           <PasswordInput id="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-red-800">{error}</p>}
-        <Button type="submit" size="lg" className="w-full" disabled={busy}>
+        <Button type="submit" size="lg" className="w-full" disabled={busy || !supabaseConfigured}>
           {busy && <Loader2 className="h-5 w-5 animate-spin" />} Anmelden
         </Button>
       </form>

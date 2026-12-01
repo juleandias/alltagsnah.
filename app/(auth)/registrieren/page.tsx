@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { passwordValid } from '@/lib/password';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseConfigured } from '@/lib/supabase';
 import type { AccountType } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -36,6 +36,10 @@ function SignUpForm() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!supabaseConfigured) {
+      setError('Die Registrierung ist in dieser Umgebung nicht eingerichtet.');
+      return;
+    }
     if (!passwordValid(password, email)) {
       setError('Bitte wählen Sie ein Passwort, das alle Anforderungen erfüllt.');
       return;
@@ -91,6 +95,11 @@ function SignUpForm() {
     <>
       <h1 className="font-display text-4xl">Konto erstellen</h1>
       <p className="mt-2 text-lg text-muted-foreground">Kostenlos und in unter zwei Minuten.</p>
+      {!supabaseConfigured && (
+        <p className="mt-5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">
+          Die Registrierung ist in dieser Umgebung nicht eingerichtet.
+        </p>
+      )}
       <form onSubmit={submit} className="mt-8 space-y-5">
         <fieldset>
           <legend className="mb-3 text-base font-bold">Ich bin …</legend>
@@ -130,7 +139,7 @@ function SignUpForm() {
           idPrefix="signup"
         />
         {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-red-800">{error}</p>}
-        <Button type="submit" size="lg" className="w-full" disabled={busy}>
+        <Button type="submit" size="lg" className="w-full" disabled={busy || !supabaseConfigured}>
           {busy && <Loader2 className="h-5 w-5 animate-spin" />} Registrieren
         </Button>
         <p className="text-sm text-muted-foreground">

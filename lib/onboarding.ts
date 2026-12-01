@@ -9,7 +9,6 @@ export type OnboardingValues = {
   recipientName: string;
   recipientCity: string;
   providerName: string;
-  providerStreet: string;
   providerPostalCode: string;
   providerCity: string;
   providerServiceArea: string;
@@ -28,7 +27,6 @@ const ROLE_FIELDS: Record<OnboardingRole, readonly (keyof OnboardingValues)[]> =
   provider: [
     ...COMMON_FIELDS,
     'providerName',
-    'providerStreet',
     'providerPostalCode',
     'providerCity',
     'providerServiceArea',
@@ -47,7 +45,6 @@ export const EMPTY_ONBOARDING_VALUES: OnboardingValues = {
   recipientName: '',
   recipientCity: '',
   providerName: '',
-  providerStreet: '',
   providerPostalCode: '',
   providerCity: '',
   providerServiceArea: '',

@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 export type LinkProblem = 'expired' | 'invalid' | null;
 
 export function readAuthLinkProblem(): LinkProblem {
+  if (typeof window === 'undefined') return null;
   const params = new URLSearchParams(window.location.search);
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const code = hash.get('error_code') ?? params.get('error_code');
