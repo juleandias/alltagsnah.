@@ -1,8 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { CalendarClock, Loader2, X } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
 import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   AlertDialog,
@@ -64,6 +69,125 @@ export function HelperSelect({
         ))}
       </SelectContent>
     </Select>
+  );
+}
+
+function toLocalDateTime(value: string) {
+  return format(parseISO(value), "yyyy-MM-dd'T'HH:mm");
+}
+
+export function RescheduleAppointmentButton({
+  appointmentId,
+  startsAt,
+  endsAt,
+  onChanged,
+}: {
+  appointmentId: string;
+  startsAt: string;
+  endsAt: string;
+  onChanged: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [starts, setStarts] = useState('');
+  const [ends, setEnds] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const openDialog = () => {
+    setStarts(toLocalDateTime(startsAt));
+    setEnds(toLocalDateTime(endsAt));
+    setOpen(true);
+  };
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const start = new Date(starts);
+    const end = new Date(ends);
+    const duration = end.getTime() - start.getTime();
+    if (!starts || !ends || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())
+      || duration <= 0 || duration > 12 * 60 * 60 * 1000) {
+      toast.error('Bitte eine gültige Zeitspanne bis maximal 12 Stunden wählen.');
+      return;
+    }
+
+    if (starts === toLocalDateTime(startsAt) && ends === toLocalDateTime(endsAt)) {
+      setOpen(false);
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const { error } = await supabase.rpc('reschedule_appointment', {
+        p_appointment: appointmentId,
+        p_starts: start.toISOString(),
+        p_ends: end.toISOString(),
+      });
+      if (error) {
+        console.error('reschedule appointment failed', error);
+        const message = error.code === '23P01'
+          ? 'Der neue Zeitraum überschneidet sich mit einem anderen Termin oder einer Abwesenheit.'
+          : error.code === 'PGRST202'
+            ? 'Terminverschiebungen sind nach dem Datenbank-Update verfügbar.'
+            : 'Der Termin konnte nicht verschoben werden.';
+        toast.error(message);
+        return;
+      }
+
+      setOpen(false);
+      toast.success('Termin verschoben. Die Familie sieht die neue Uhrzeit.');
+      onChanged();
+    } catch (error) {
+      console.error('reschedule appointment request failed', error);
+      toast.error('Der Termin konnte nicht verschoben werden.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      <Button type="button" variant="outline" size="sm" onClick={openDialog}>
+        <CalendarClock className="h-4 w-4" aria-hidden="true" />
+        Termin ändern
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl">Besuch verschieben</DialogTitle>
+            <DialogDescription>
+              Die Familie sieht nach dem Speichern die neue Zeit. Bereits belegte Zeiten und Abwesenheiten werden abgelehnt.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor={`reschedule-start-${appointmentId}`} className="font-bold">Neuer Beginn</Label>
+              <Input
+                id={`reschedule-start-${appointmentId}`}
+                type="datetime-local"
+                value={starts}
+                onChange={(event) => setStarts(event.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={`reschedule-end-${appointmentId}`} className="font-bold">Neues Ende</Label>
+              <Input
+                id={`reschedule-end-${appointmentId}`}
+                type="datetime-local"
+                min={starts || undefined}
+                value={ends}
+                onChange={(event) => setEnds(event.target.value)}
+                required
+              />
+            </div>
+            <p className="text-xs text-muted-foreground sm:col-span-2">Der Besuch darf höchstens 12 Stunden dauern.</p>
+            <Button type="submit" size="lg" disabled={saving} className="sm:col-span-2">
+              {saving && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
+              Zeit speichern
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

@@ -96,6 +96,7 @@ export const EVENT_LABELS: Record<string, string> = {
   rejected: 'Vom Anbieter abgelehnt',
   cancelled: 'Storniert',
   appointment_scheduled: 'Termin geplant',
+  appointment_rescheduled: 'Termin verschoben',
   appointment_cancelled: 'Termin abgesagt',
   helper_assigned: 'Helfer zugeteilt',
   record_submitted: 'Leistungsnachweis eingereicht',

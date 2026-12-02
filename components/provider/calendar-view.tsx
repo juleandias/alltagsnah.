@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { StatusBadge } from '@/components/status-badge';
-import { CancelAppointmentButton, HelperSelect } from '@/components/provider/appointment-actions';
+import { CancelAppointmentButton, HelperSelect, RescheduleAppointmentButton } from '@/components/provider/appointment-actions';
 import type { TeamMember } from '@/components/provider/data';
 import type {
   CalendarFilterOption,
@@ -450,7 +450,15 @@ export function CalendarView({
                               <span className="text-xs text-muted-foreground">{entry.helper_name}</span>
                             ) : null}
                             {!isCancelled && (
-                              <CancelAppointmentButton appointmentId={entry.id} onChanged={onChanged} />
+                              <>
+                                <RescheduleAppointmentButton
+                                  appointmentId={entry.id}
+                                  startsAt={entry.starts_at}
+                                  endsAt={entry.ends_at}
+                                  onChanged={onChanged}
+                                />
+                                <CancelAppointmentButton appointmentId={entry.id} onChanged={onChanged} />
+                              </>
                             )}
                           </div>
                         </div>

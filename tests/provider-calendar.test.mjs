@@ -12,10 +12,15 @@ const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const conflictMigration = read('supabase/migrations/20261201130000_provider_appointment_conflicts.sql');
 const unavailabilityMigration = read('supabase/migrations/20261202130000_helper_unavailability_periods.sql');
+const rescheduleMigration = read('supabase/migrations/20261202140000_reschedule_appointments.sql');
 const calendarPage = read('app/provider/calendar/page.tsx');
 const calendarUi = read('components/provider/calendar-view.tsx');
 const scheduleDialog = read('components/provider/schedule-dialog.tsx');
 const appointmentActions = read('components/provider/appointment-actions.tsx');
+const familyAppointments = read('app/app/appointments/page.tsx');
+const familyOverview = read('components/family/care-activity-overview.tsx');
+const familyBookingDetail = read('app/app/bookings/[id]/page.tsx');
+const formatLabels = read('lib/format.ts');
 
 const entry = (id, values = {}) => ({
   id,
@@ -146,6 +151,41 @@ test('provider calendar loads, shows, adds and removes organization helper unava
   assert.match(calendarUi, /onRemoveUnavailability/);
   assert.match(scheduleDialog, /bereits eingeplant oder abwesend/);
   assert.match(appointmentActions, /bereits eingeplant oder abwesend/);
+});
+
+test('rescheduling is manager-only, tenant-scoped, serialized, and recorded in booking history', () => {
+  const routine = rescheduleMigration.match(/CREATE OR REPLACE FUNCTION public\.reschedule_appointment[\s\S]*?\n\$\$;/)?.[0] ?? '';
+  assert.match(routine, /FROM public\.appointments[\s\S]*?WHERE id = p_appointment[\s\S]*?FOR UPDATE/);
+  assert.match(routine, /auth\.uid\(\) IS NULL OR v_org IS NULL OR NOT public\.is_org_admin\(v_org\)/);
+  assert.match(routine, /b\.id = v_booking AND b\.organization_id = v_org/);
+  assert.match(routine, /v_status NOT IN \('scheduled', 'assigned'\)/);
+  assert.match(routine, /p_ends - p_starts > interval '12 hours'/);
+  assert.match(routine, /pg_advisory_xact_lock\(hashtextextended\(v_helper::text, 0\)\)/);
+  assert.match(routine, /a\.id <> p_appointment/);
+  assert.match(routine, /a\.helper_id = v_helper/);
+  assert.match(routine, /a\.starts_at < p_ends/);
+  assert.match(routine, /a\.ends_at > p_starts/);
+  assert.match(routine, /u\.organization_id = v_org/);
+  assert.match(routine, /UPDATE public\.appointments[\s\S]*?SET starts_at = p_starts, ends_at = p_ends/);
+  assert.match(routine, /log_booking_event\([\s\S]*?'appointment_rescheduled'/);
+  assert.match(rescheduleMigration, /REVOKE ALL ON FUNCTION public\.reschedule_appointment[\s\S]*?FROM PUBLIC, anon, authenticated/);
+  assert.match(rescheduleMigration, /GRANT EXECUTE ON FUNCTION public\.reschedule_appointment[\s\S]*?TO authenticated/);
+  assert.match(formatLabels, /appointment_rescheduled: 'Termin verschoben'/);
+});
+
+test('provider managers can reschedule active visits and families read the saved time', () => {
+  assert.match(calendarUi, /<RescheduleAppointmentButton/);
+  assert.match(appointmentActions, /supabase\.rpc\('reschedule_appointment'/);
+  assert.match(appointmentActions, /p_appointment: appointmentId/);
+  assert.match(appointmentActions, /Terminverschiebungen sind nach dem Datenbank-Update verfügbar/);
+  assert.match(familyAppointments, /\.select\('id, booking_id, organization_id, helper_id, starts_at, ends_at, status/);
+  assert.match(familyAppointments, /startsAt: row\.starts_at/);
+  assert.match(familyAppointments, /endsAt: row\.ends_at/);
+  assert.match(familyOverview, /formatDate\(appointment\.startsAt\)/);
+  assert.match(familyOverview, /formatTime\(appointment\.startsAt\)/);
+  assert.match(familyOverview, /formatTime\(appointment\.endsAt\)/);
+  assert.match(familyBookingDetail, /\.from\('booking_events'\)[\s\S]*?\.eq\('booking_id', id\)/);
+  assert.match(familyBookingDetail, /<BookingTimeline events=\{events\} \/>/);
 });
 
 test('collision responses are explained while recurring scheduling still reports partial success', () => {
