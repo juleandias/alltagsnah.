@@ -511,7 +511,7 @@ BEGIN
     RAISE EXCEPTION 'Not authorized';
   END IF;
   RETURN QUERY
-  SELECT c.channel, c.active, c.last_error IS NOT NULL,
+  SELECT c.channel, c.active, c.last_error IN ('provider_unavailable','provider_rejected'),
     CASE WHEN c.channel = 'telegram' AND c.active THEN c.public_handle ELSE NULL END
   FROM public.notification_channel_configuration c
   ORDER BY c.channel;
@@ -637,6 +637,8 @@ BEGIN
   ON CONFLICT (user_id, channel) DO UPDATE SET
     status = 'pending', destination = NULL, verified_at = NULL, consented_at = now(),
     error_code = NULL, updated_at = now();
+  INSERT INTO public.consents(user_id, consent_type, granted, policy_version, source, recorded_by)
+  VALUES (v_uid, 'whatsapp_notifications', true, '1.0', 'web', v_uid);
   UPDATE public.notification_preferences SET whatsapp_enabled = false, updated_at = now()
   WHERE user_id = v_uid AND whatsapp_enabled;
 END;
@@ -650,6 +652,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_uid uuid := auth.uid();
   v_row public.whatsapp_verifications%ROWTYPE;
+  v_old_user uuid;
+  v_old_enabled boolean;
 BEGIN
   IF v_uid IS NULL OR public.current_account_type() IS NULL THEN
     RAISE EXCEPTION 'Not authorized';
@@ -666,9 +670,24 @@ BEGIN
   END IF;
 
   -- One phone number belongs to one account.
-  UPDATE public.notification_channel_connections
-  SET status = 'disconnected', destination = NULL, verified_at = NULL, updated_at = now()
-  WHERE channel = 'whatsapp_business' AND destination = v_row.phone AND user_id <> v_uid;
+  SELECT c.user_id INTO v_old_user
+  FROM public.notification_channel_connections c
+  WHERE c.channel = 'whatsapp_business' AND c.destination = v_row.phone
+    AND c.status = 'connected' AND c.user_id <> v_uid;
+  IF v_old_user IS NOT NULL THEN
+    SELECT p.whatsapp_enabled INTO v_old_enabled
+    FROM public.notification_preferences p WHERE p.user_id = v_old_user;
+    UPDATE public.notification_channel_connections
+    SET status = 'disconnected', destination = NULL, verified_at = NULL, updated_at = now()
+    WHERE channel = 'whatsapp_business' AND destination = v_row.phone AND user_id = v_old_user;
+    UPDATE public.notification_preferences
+    SET whatsapp_enabled = false, updated_at = now()
+    WHERE user_id = v_old_user;
+    IF coalesce(v_old_enabled, false) THEN
+      INSERT INTO public.consents(user_id, consent_type, granted, policy_version, source, recorded_by)
+      VALUES (v_old_user, 'whatsapp_notifications', false, '1.0', 'web', v_old_user);
+    END IF;
+  END IF;
 
   INSERT INTO public.notification_channel_connections(user_id, channel, status, destination, verified_at, consented_at, updated_at)
   VALUES (v_uid, 'whatsapp_business', 'connected', v_row.phone, now(), now(), now())
@@ -694,7 +713,6 @@ RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_uid uuid := auth.uid();
-  v_was_enabled boolean;
 BEGIN
   IF v_uid IS NULL OR public.current_account_type() IS NULL THEN
     RAISE EXCEPTION 'Not authorized';
@@ -712,18 +730,14 @@ BEGIN
     DELETE FROM public.notification_link_tokens WHERE user_id = v_uid AND used_at IS NULL;
   END IF;
 
-  SELECT CASE WHEN p_channel = 'whatsapp_business' THEN whatsapp_enabled ELSE telegram_enabled END
-  INTO v_was_enabled FROM public.notification_preferences WHERE user_id = v_uid;
   UPDATE public.notification_preferences
   SET whatsapp_enabled = CASE WHEN p_channel = 'whatsapp_business' THEN false ELSE whatsapp_enabled END,
       telegram_enabled = CASE WHEN p_channel = 'telegram' THEN false ELSE telegram_enabled END,
       updated_at = now()
   WHERE user_id = v_uid;
-  IF coalesce(v_was_enabled, false) THEN
-    INSERT INTO public.consents(user_id, consent_type, granted, policy_version, source, recorded_by)
-    VALUES (v_uid, CASE WHEN p_channel = 'whatsapp_business' THEN 'whatsapp_notifications' ELSE 'telegram_notifications' END,
-            false, '1.0', 'web', v_uid);
-  END IF;
+  INSERT INTO public.consents(user_id, consent_type, granted, policy_version, source, recorded_by)
+  VALUES (v_uid, CASE WHEN p_channel = 'whatsapp_business' THEN 'whatsapp_notifications' ELSE 'telegram_notifications' END,
+          false, '1.0', 'web', v_uid);
 
   UPDATE public.notification_deliveries
   SET status = 'disabled', retryable = false, next_attempt_at = NULL, lease_until = NULL, updated_at = now()
@@ -735,7 +749,12 @@ REVOKE EXECUTE ON FUNCTION public.disconnect_my_channel(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.disconnect_my_channel(text) TO authenticated;
 
 DROP FUNCTION IF EXISTS public.get_my_notifications();
-CREATE FUNCTION public.get_my_notifications(p_limit integer DEFAULT 100, p_unread_only boolean DEFAULT false)
+DROP FUNCTION IF EXISTS public.get_my_notifications(integer, boolean);
+CREATE FUNCTION public.get_my_notifications(
+  p_limit integer DEFAULT 100,
+  p_unread_only boolean DEFAULT false,
+  p_offset integer DEFAULT 0
+)
 RETURNS TABLE(
   id uuid, category text, title text, body text, secure_path text,
   created_at timestamptz, read_at timestamptz, deliveries jsonb
@@ -762,11 +781,12 @@ BEGIN
   WHERE n.user_id = auth.uid()
     AND (NOT coalesce(p_unread_only, false) OR n.read_at IS NULL)
   ORDER BY n.created_at DESC
-  LIMIT greatest(1, least(coalesce(p_limit, 100), 200));
+  LIMIT greatest(1, least(coalesce(p_limit, 100), 200))
+  OFFSET greatest(0, least(coalesce(p_offset, 0), 10000));
 END;
 $$;
-REVOKE EXECUTE ON FUNCTION public.get_my_notifications(integer, boolean) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.get_my_notifications(integer, boolean) TO authenticated;
+REVOKE EXECUTE ON FUNCTION public.get_my_notifications(integer, boolean, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_my_notifications(integer, boolean, integer) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.get_my_unread_notification_count()
 RETURNS integer
@@ -1004,6 +1024,15 @@ RETURNS TABLE(
   secure_path text, idempotency_key text, attempt_number integer
 )
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_candidate record;
+  v_delivery public.notification_deliveries%ROWTYPE;
+  v_notification public.notifications%ROWTYPE;
+  v_limit integer := greatest(1, least(coalesce(p_hourly_limit, 20), 100));
+  v_batch_limit integer := greatest(1, least(coalesce(p_limit, 25), 100));
+  v_claimed integer := 0;
+  v_window_count integer;
+  v_destination text;
 BEGIN
   IF auth.role() IS DISTINCT FROM 'service_role' THEN
     RAISE EXCEPTION 'Not authorized';
@@ -1175,6 +1204,8 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_row record;
   v_code text;
+  v_random bytea;
+  v_random_number bigint;
 BEGIN
   IF auth.role() IS DISTINCT FROM 'service_role' THEN
     RAISE EXCEPTION 'Not authorized';
@@ -1193,7 +1224,12 @@ BEGIN
     LIMIT greatest(1, least(coalesce(p_limit, 10), 50))
     FOR UPDATE SKIP LOCKED
   LOOP
-    v_code := lpad(((('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint) % 1000000)::text, 6, '0');
+    v_random := extensions.gen_random_bytes(4);
+    v_random_number := get_byte(v_random, 0)::bigint * 16777216
+      + get_byte(v_random, 1)::bigint * 65536
+      + get_byte(v_random, 2)::bigint * 256
+      + get_byte(v_random, 3)::bigint;
+    v_code := lpad((v_random_number % 1000000)::text, 6, '0');
     UPDATE public.whatsapp_verifications v
     SET code_hash = encode(extensions.digest(v_row.user_id::text || ':' || v_code, 'sha256'), 'hex'),
         expires_at = now() + interval '10 minutes', attempts = 0,
@@ -1260,12 +1296,17 @@ BEGIN
   UPDATE public.notification_channel_connections
   SET status = 'disconnected', destination = NULL, verified_at = NULL, updated_at = now()
   WHERE channel = 'telegram' AND destination = p_chat_id AND user_id <> v_user;
-  UPDATE public.notification_preferences p
-  SET telegram_enabled = false, updated_at = now()
-  WHERE p.telegram_enabled AND NOT EXISTS (
-    SELECT 1 FROM public.notification_channel_connections c
-    WHERE c.user_id = p.user_id AND c.channel = 'telegram' AND c.status = 'connected'
-  ) AND p.user_id <> v_user;
+  WITH disabled AS (
+    UPDATE public.notification_preferences p
+    SET telegram_enabled = false, updated_at = now()
+    WHERE p.telegram_enabled AND NOT EXISTS (
+      SELECT 1 FROM public.notification_channel_connections c
+      WHERE c.user_id = p.user_id AND c.channel = 'telegram' AND c.status = 'connected'
+    ) AND p.user_id <> v_user
+    RETURNING p.user_id
+  )
+  INSERT INTO public.consents(user_id, consent_type, granted, policy_version, source, recorded_by)
+  SELECT d.user_id, 'telegram_notifications', false, '1.0', 'web', d.user_id FROM disabled d;
 
   INSERT INTO public.notification_channel_connections(user_id, channel, status, destination, verified_at, consented_at, updated_at)
   VALUES (v_user, 'telegram', 'connected', p_chat_id, now(), now(), now())
@@ -1321,3 +1362,337 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 $$;
 REVOKE EXECUTE ON FUNCTION public.telegram_chat_linked(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.telegram_chat_linked(text) TO service_role;
+
+-- Preserve prior link attempts so the per-hour limit cannot be bypassed by replacing
+-- an unused token. Only invalidate the token; do not remove its audit row.
+CREATE OR REPLACE FUNCTION public.create_telegram_link_token()
+RETURNS TABLE(token text, expires_at timestamptz, bot_username text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_token text;
+  v_expires timestamptz := now() + interval '10 minutes';
+  v_handle text;
+BEGIN
+  IF v_uid IS NULL OR public.current_account_type() IS NULL THEN
+    RAISE EXCEPTION 'Not authorized';
+  END IF;
+  SELECT c.public_handle INTO v_handle FROM public.notification_channel_configuration c
+  WHERE c.channel = 'telegram' AND c.active;
+  IF v_handle IS NULL THEN
+    RAISE EXCEPTION 'Telegram channel unavailable';
+  END IF;
+  IF (SELECT count(*) FROM public.notification_link_tokens t
+      WHERE t.user_id = v_uid AND t.created_at > now() - interval '1 hour') >= 5 THEN
+    RAISE EXCEPTION 'Too many link attempts' USING ERRCODE = 'P0429';
+  END IF;
+
+  UPDATE public.notification_link_tokens t
+  SET used_at = now()
+  WHERE t.user_id = v_uid AND t.used_at IS NULL;
+  DELETE FROM public.notification_link_tokens t WHERE t.expires_at < now() - interval '1 day';
+  v_token := encode(extensions.gen_random_bytes(24), 'hex');
+  INSERT INTO public.notification_link_tokens(token_hash, user_id, expires_at)
+  VALUES (encode(extensions.digest(v_token, 'sha256'), 'hex'), v_uid, v_expires);
+  INSERT INTO public.notification_channel_connections(user_id, channel, status, updated_at)
+  VALUES (v_uid, 'telegram', 'pending', now())
+  ON CONFLICT (user_id, channel) DO UPDATE SET
+    status = CASE WHEN notification_channel_connections.status = 'connected' THEN 'connected' ELSE 'pending' END,
+    updated_at = now();
+
+  RETURN QUERY SELECT v_token, v_expires, v_handle;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.create_telegram_link_token() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_telegram_link_token() TO authenticated;
+
+-- Cloud API accepts WhatsApp submissions asynchronously. Keep accepted messages in
+-- "sent" until the signed Meta status webhook confirms delivered/failed.
+ALTER TABLE public.notification_deliveries DROP CONSTRAINT IF EXISTS notification_deliveries_status_check;
+ALTER TABLE public.notification_deliveries ADD CONSTRAINT notification_deliveries_status_check
+  CHECK (status IN ('pending','sending','sent','delivered','failed','disabled','not_configured'));
+ALTER TABLE public.notification_deliveries
+  ADD COLUMN IF NOT EXISTS provider_message_id text;
+CREATE UNIQUE INDEX IF NOT EXISTS notification_deliveries_provider_message_uidx
+  ON public.notification_deliveries(provider_message_id) WHERE provider_message_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.notification_ack_external_delivery(
+  p_delivery_id uuid,
+  p_accepted boolean,
+  p_retryable boolean,
+  p_error_code text DEFAULT NULL,
+  p_provider_message_id text DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_code text;
+  v_updated integer;
+  v_delivery public.notification_deliveries%ROWTYPE;
+BEGIN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
+    RAISE EXCEPTION 'Not authorized';
+  END IF;
+  v_code := CASE
+    WHEN p_error_code IN ('provider_unavailable','recipient_unavailable','bad_destination','rate_limited','provider_rejected')
+      THEN p_error_code
+    ELSE NULL END;
+
+  UPDATE public.notification_deliveries d
+  SET status = CASE WHEN coalesce(p_accepted, false) AND d.channel = 'whatsapp_business' THEN 'sent'
+                    WHEN coalesce(p_accepted, false) THEN 'delivered'
+                    ELSE 'failed' END,
+      provider_message_id = CASE WHEN coalesce(p_accepted, false) THEN left(p_provider_message_id, 200) ELSE NULL END,
+      delivered_at = CASE WHEN coalesce(p_accepted, false) AND d.channel <> 'whatsapp_business' THEN now() ELSE d.delivered_at END,
+      retryable = NOT coalesce(p_accepted, false) AND coalesce(p_retryable, false) AND v_code = 'rate_limited' AND d.attempts < 8,
+      next_attempt_at = CASE WHEN NOT coalesce(p_accepted, false) AND coalesce(p_retryable, false)
+                                  AND v_code = 'rate_limited' AND d.attempts < 8
+        THEN now() + make_interval(secs => least(3600, 60 * power(2, greatest(d.attempts - 1, 0)))::integer)
+        ELSE NULL END,
+      lease_until = NULL,
+      error_code = CASE WHEN coalesce(p_accepted, false) THEN NULL ELSE coalesce(v_code, 'provider_unavailable') END,
+      updated_at = now()
+  WHERE d.id = p_delivery_id AND d.channel IN ('whatsapp_business','telegram') AND d.status = 'sending'
+  RETURNING d.* INTO v_delivery;
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  IF v_updated = 1 AND NOT coalesce(p_accepted, false)
+     AND v_code = 'recipient_unavailable' AND v_delivery.channel IN ('whatsapp_business','telegram') THEN
+    UPDATE public.notification_channel_connections
+    SET status = 'error', error_code = 'recipient_unavailable', updated_at = now()
+    WHERE user_id = v_delivery.user_id AND channel = v_delivery.channel AND status = 'connected';
+  END IF;
+  RETURN v_updated = 1;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.notification_ack_external_delivery(uuid, boolean, boolean, text, text)
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.notification_ack_external_delivery(uuid, boolean, boolean, text, text) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.whatsapp_update_delivery_status(
+  p_provider_message_id text,
+  p_provider_status text,
+  p_error_code text DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_updated integer;
+BEGIN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
+    RAISE EXCEPTION 'Not authorized';
+  END IF;
+  IF p_provider_status = 'delivered' THEN
+    UPDATE public.notification_deliveries
+    SET status = 'delivered', delivered_at = now(), retryable = false, next_attempt_at = NULL,
+        error_code = NULL, updated_at = now()
+    WHERE provider_message_id = p_provider_message_id AND channel = 'whatsapp_business' AND status = 'sent';
+  ELSIF p_provider_status IN ('failed','undelivered') THEN
+    UPDATE public.notification_deliveries
+    SET status = 'failed', retryable = false, next_attempt_at = NULL,
+        error_code = CASE WHEN p_error_code = 'recipient_unavailable' THEN 'recipient_unavailable' ELSE 'provider_rejected' END,
+        updated_at = now()
+    WHERE provider_message_id = p_provider_message_id AND channel = 'whatsapp_business' AND status IN ('sent','delivered');
+    UPDATE public.notification_channel_connections c
+    SET status = 'error', error_code = 'recipient_unavailable', updated_at = now()
+    FROM public.notification_deliveries d
+    WHERE d.provider_message_id = p_provider_message_id AND d.channel = 'whatsapp_business'
+      AND d.user_id = c.user_id AND c.channel = 'whatsapp_business'
+      AND p_error_code = 'recipient_unavailable';
+  ELSE
+    RETURN false;
+  END IF;
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  RETURN v_updated > 0;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.whatsapp_update_delivery_status(text, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.whatsapp_update_delivery_status(text, text, text) TO service_role;
+
+-- Confirm current consent at dispatch time, not just when the user first linked.
+CREATE OR REPLACE FUNCTION public.notification_delivery_allowed(p_delivery_id uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.notification_deliveries d
+    JOIN public.notifications n ON n.id = d.notification_id AND n.user_id = d.user_id
+    JOIN public.profiles p ON p.id = d.user_id
+    JOIN public.notification_preferences pref ON pref.user_id = d.user_id
+    LEFT JOIN public.platform_events e ON e.id = n.event_id
+    WHERE d.id = p_delivery_id
+      AND public.notification_topic_enabled(d.user_id, n.category)
+      AND (
+        (d.channel = 'email' AND pref.email_enabled)
+        OR (d.channel = 'whatsapp_business' AND pref.whatsapp_enabled
+          AND (SELECT c.granted FROM public.consents c WHERE c.user_id = d.user_id
+            AND c.consent_type = 'whatsapp_notifications' ORDER BY c.created_at DESC, c.id DESC LIMIT 1) IS TRUE)
+        OR (d.channel = 'telegram' AND pref.telegram_enabled
+          AND (SELECT c.granted FROM public.consents c WHERE c.user_id = d.user_id
+            AND c.consent_type = 'telegram_notifications' ORDER BY c.created_at DESC, c.id DESC LIMIT 1) IS TRUE)
+      )
+      AND (
+        d.channel = 'email'
+        OR EXISTS (
+          SELECT 1 FROM public.notification_channel_connections c
+          WHERE c.user_id = d.user_id AND c.channel = d.channel
+            AND c.status = 'connected' AND c.consented_at IS NOT NULL
+        )
+      )
+      AND (
+        p.account_type <> 'provider'
+        OR (
+          EXISTS (
+            SELECT 1 FROM public.organization_members m
+            WHERE m.organization_id = e.organization_id AND m.user_id = d.user_id AND m.role IN ('owner','staff')
+          )
+          AND (d.channel <> 'email' OR EXISTS (
+            SELECT 1 FROM public.provider_notification_rules r
+            WHERE r.organization_id = e.organization_id AND r.category = n.category AND r.email_enabled
+          ))
+        )
+      )
+  );
+$$;
+REVOKE EXECUTE ON FUNCTION public.notification_delivery_allowed(uuid) FROM PUBLIC, anon, authenticated;
+
+-- Provider sends use deterministic templates, never data from the event payload.
+CREATE TABLE IF NOT EXISTS public.notification_channel_rate_limits (
+  user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  channel text NOT NULL CHECK (channel IN ('email','whatsapp_business','telegram')),
+  window_started_at timestamptz NOT NULL DEFAULT now(),
+  sent_count integer NOT NULL DEFAULT 0 CHECK (sent_count >= 0),
+  PRIMARY KEY (user_id, channel)
+);
+ALTER TABLE public.notification_channel_rate_limits ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.notification_channel_rate_limits FROM anon, authenticated;
+GRANT ALL ON public.notification_channel_rate_limits TO service_role;
+
+CREATE TABLE IF NOT EXISTS public.telegram_webhook_updates (
+  update_id bigint PRIMARY KEY,
+  received_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS telegram_webhook_updates_received_idx ON public.telegram_webhook_updates(received_at);
+ALTER TABLE public.telegram_webhook_updates ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.telegram_webhook_updates FROM anon, authenticated;
+GRANT ALL ON public.telegram_webhook_updates TO service_role;
+
+CREATE OR REPLACE FUNCTION public.telegram_claim_webhook_update(p_update_id bigint)
+RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
+    RAISE EXCEPTION 'Not authorized';
+  END IF;
+  DELETE FROM public.telegram_webhook_updates WHERE received_at < now() - interval '7 days';
+  INSERT INTO public.telegram_webhook_updates(update_id) VALUES (p_update_id)
+  ON CONFLICT (update_id) DO NOTHING;
+  RETURN FOUND;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.telegram_claim_webhook_update(bigint) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.telegram_claim_webhook_update(bigint) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.notification_claim_deliveries(
+  p_channel text,
+  p_limit integer DEFAULT 25,
+  p_hourly_limit integer DEFAULT 20
+)
+RETURNS TABLE(
+  delivery_id uuid, destination text, category text, title text, body text,
+  secure_path text, idempotency_key text, attempt_number integer
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_candidate record;
+  v_delivery public.notification_deliveries%ROWTYPE;
+  v_notification public.notifications%ROWTYPE;
+  v_limit integer := greatest(1, least(coalesce(p_hourly_limit, 20), 100));
+  v_batch_limit integer := greatest(1, least(coalesce(p_limit, 25), 100));
+  v_claimed integer := 0;
+  v_window_count integer;
+  v_destination text;
+BEGIN
+  IF auth.role() IS DISTINCT FROM 'service_role' THEN
+    RAISE EXCEPTION 'Not authorized';
+  END IF;
+  IF p_channel NOT IN ('email','whatsapp_business','telegram') THEN
+    RAISE EXCEPTION 'Invalid channel';
+  END IF;
+  IF NOT public.notification_channel_active(p_channel) THEN
+    RETURN;
+  END IF;
+
+  UPDATE public.notification_deliveries
+  SET status = 'failed', retryable = false, next_attempt_at = NULL,
+      lease_until = NULL, error_code = 'provider_unavailable', updated_at = now()
+  WHERE channel = p_channel AND status = 'sending' AND lease_until < now()
+    AND (p_channel <> 'email' OR updated_at <= now() - interval '24 hours');
+
+  FOR v_candidate IN
+    SELECT d.id, d.user_id
+    FROM public.notification_deliveries d
+    WHERE d.channel = p_channel AND d.attempts < 8
+      AND (
+        (d.status = 'pending' AND coalesce(d.next_attempt_at, now()) <= now())
+        OR (d.status = 'failed' AND d.retryable AND d.next_attempt_at <= now()
+            AND d.updated_at > now() - interval '24 hours')
+        OR (p_channel = 'email' AND d.status = 'sending' AND d.lease_until < now()
+            AND d.updated_at > now() - interval '24 hours')
+      )
+    ORDER BY d.created_at
+    LIMIT least(v_batch_limit * 10, 500)
+    FOR UPDATE OF d SKIP LOCKED
+  LOOP
+    EXIT WHEN v_claimed >= v_batch_limit;
+    INSERT INTO public.notification_channel_rate_limits(user_id, channel, window_started_at, sent_count)
+    VALUES (v_candidate.user_id, p_channel, now(), 0)
+    ON CONFLICT (user_id, channel) DO NOTHING;
+
+    -- This row update is atomic across dispatcher invocations. A user cannot exceed
+    -- the configured per-hour send limit through concurrent workers.
+    UPDATE public.notification_channel_rate_limits l
+    SET window_started_at = CASE WHEN l.window_started_at <= now() - interval '1 hour' THEN now() ELSE l.window_started_at END,
+        sent_count = CASE WHEN l.window_started_at <= now() - interval '1 hour' THEN 1 ELSE l.sent_count + 1 END
+    WHERE l.user_id = v_candidate.user_id AND l.channel = p_channel
+      AND (l.window_started_at <= now() - interval '1 hour' OR l.sent_count < v_limit)
+    RETURNING l.sent_count INTO v_window_count;
+    IF NOT FOUND THEN
+      CONTINUE;
+    END IF;
+
+    UPDATE public.notification_deliveries d
+    SET status = 'sending', attempts = d.attempts + 1,
+        lease_until = now() + interval '5 minutes', updated_at = now()
+    WHERE d.id = v_candidate.id AND d.channel = p_channel
+    RETURNING d.* INTO v_delivery;
+    IF NOT FOUND THEN
+      CONTINUE;
+    END IF;
+    SELECT n.* INTO v_notification FROM public.notifications n WHERE n.id = v_delivery.notification_id;
+    IF NOT FOUND THEN
+      CONTINUE;
+    END IF;
+
+    IF p_channel = 'email' THEN
+      SELECT CASE WHEN u.email_confirmed_at IS NOT NULL THEN u.email ELSE NULL END
+      INTO v_destination FROM auth.users u WHERE u.id = v_delivery.user_id;
+    ELSE
+      SELECT c.destination INTO v_destination
+      FROM public.notification_channel_connections c
+      WHERE c.user_id = v_delivery.user_id AND c.channel = p_channel AND c.status = 'connected';
+    END IF;
+
+    delivery_id := v_delivery.id;
+    destination := v_destination;
+    category := v_notification.category;
+    title := v_notification.title;
+    body := v_notification.body;
+    secure_path := v_notification.secure_path;
+    idempotency_key := v_delivery.id::text;
+    attempt_number := v_delivery.attempts;
+    v_claimed := v_claimed + 1;
+    RETURN NEXT;
+  END LOOP;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.notification_claim_deliveries(text, integer, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.notification_claim_deliveries(text, integer, integer) TO service_role;

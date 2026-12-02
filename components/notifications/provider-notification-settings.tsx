@@ -75,6 +75,8 @@ export function ProviderNotificationSettings() {
   }, [load]);
 
   const emailActive = channels?.some((channel) => channel.channel === 'email' && channel.active) ?? false;
+  const whatsapp = channels?.find((channel) => channel.channel === 'whatsapp_business');
+  const telegram = channels?.find((channel) => channel.channel === 'telegram');
   const helperName = useMemo(
     () => new Map((helpers ?? []).map((helper) => [helper.user_id, helper.profiles?.full_name || 'Name nicht hinterlegt'])),
     [helpers],
@@ -168,8 +170,12 @@ export function ProviderNotificationSettings() {
           <span className={`rounded-full px-3 py-1.5 font-bold ${emailActive ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
             E-Mail: {emailActive ? 'eingerichtet' : 'nicht eingerichtet'}
           </span>
-          <span className="rounded-full bg-muted px-3 py-1.5 text-muted-foreground">WhatsApp Business: nicht verfügbar</span>
-          <span className="rounded-full bg-muted px-3 py-1.5 text-muted-foreground">Telegram: nicht verfügbar</span>
+          <span className={`rounded-full px-3 py-1.5 ${whatsapp?.active ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
+            WhatsApp Business: {whatsapp?.has_error ? 'Fehler' : whatsapp?.active ? 'eingerichtet' : 'nicht konfiguriert'}
+          </span>
+          <span className={`rounded-full px-3 py-1.5 ${telegram?.active ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'}`}>
+            Telegram: {telegram?.has_error ? 'Fehler' : telegram?.active ? 'eingerichtet' : 'nicht konfiguriert'}
+          </span>
         </div>
 
         {failed ? (

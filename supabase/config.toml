@@ -23,3 +23,9 @@ verify_jwt = false
 
 [functions.notifications-dispatch]
 verify_jwt = true
+
+[functions.telegram-webhook]
+verify_jwt = false
+
+[functions.whatsapp-status-webhook]
+verify_jwt = false

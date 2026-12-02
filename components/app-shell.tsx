@@ -9,6 +9,7 @@ import { useAreaGuard } from '@/components/area-guard';
 import { useAuth } from '@/components/auth-provider';
 import { Breadcrumbs, type Crumb } from '@/components/feedback';
 import { Button } from '@/components/ui/button';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import type { Area } from '@/lib/access';
 import { cn } from '@/lib/utils';
 
@@ -84,7 +85,10 @@ export function AppShell({
     <div className="min-h-screen bg-background lg:flex">
       <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r bg-card px-5 py-6 lg:flex">
         <Logo href={homeHref} />
-        <p className="mt-6 px-3 text-xs font-bold uppercase tracking-widest text-muted-foreground">{areaLabel}</p>
+        <div className="mt-6 flex items-center justify-between px-3">
+          <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{areaLabel}</p>
+          {area !== 'admin' && <NotificationBell area={area} />}
+        </div>
         <nav className="mt-3 flex flex-1 flex-col gap-1 overflow-y-auto" aria-label={areaLabel}>
           {nav.map((item) => (
             <Link
@@ -123,12 +127,15 @@ export function AppShell({
       <header className="sticky top-0 z-30 border-b bg-background/95 px-4 py-2.5 backdrop-blur lg:hidden">
         <div className="flex items-center justify-between gap-3">
           <Logo href={homeHref} />
-          <button
-            onClick={handleSignOut}
-            className="flex min-h-[44px] items-center gap-2 rounded-xl px-3 font-bold text-muted-foreground hover:bg-muted"
-          >
-            <LogOut className="h-5 w-5" aria-hidden /> Abmelden
-          </button>
+          <div className="flex items-center gap-1">
+            {area !== 'admin' && <NotificationBell area={area} />}
+            <button
+              onClick={handleSignOut}
+              className="flex min-h-[44px] items-center gap-2 rounded-xl px-3 font-bold text-muted-foreground hover:bg-muted"
+            >
+              <LogOut className="h-5 w-5" aria-hidden /> Abmelden
+            </button>
+          </div>
         </div>
         <p className="mt-1 truncate text-sm font-bold text-muted-foreground">
           {areaLabel}{active && active.href !== homeHref ? ` · ${active.label}` : ''}

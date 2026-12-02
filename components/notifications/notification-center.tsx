@@ -9,7 +9,13 @@ import { EmptyState, ErrorNotice, LoadingBlock, PageHeader } from '@/components/
 import { useAuth } from '@/components/auth-provider';
 import { NotificationPreferences } from '@/components/notifications/notification-preferences';
 import { formatDateTime } from '@/lib/format';
-import { loadNotificationChannels, loadNotifications, markNotificationRead, retryNotificationEmail } from '@/lib/notification-api';
+import {
+  loadNotificationChannels,
+  loadNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  retryNotificationEmail,
+} from '@/lib/notification-api';
 import {
   SETTINGS_PATHS,
   type NotificationArea,
@@ -24,21 +30,30 @@ const AREA_PREFIX: Record<NotificationArea, string> = {
   provider: '/provider/',
 };
 
-const EMAIL_STATUS: Record<NonNullable<NotificationRow['email_status']>, string> = {
-  pending: 'E-Mail wartet auf Versand',
-  sending: 'E-Mail wird gesendet',
-  delivered: 'E-Mail zugestellt',
-  failed: 'E-Mail fehlgeschlagen',
-  disabled: 'E-Mail deaktiviert',
-  not_configured: 'E-Mail nicht eingerichtet',
+const DELIVERY_STATUS: Record<NotificationRow['deliveries'][number]['status'], string> = {
+  pending: 'Wartet auf Versand',
+  sending: 'Wird gesendet',
+  sent: 'Vom Anbieter angenommen',
+  delivered: 'Zugestellt',
+  failed: 'Fehlgeschlagen',
+  disabled: 'Deaktiviert',
+  not_configured: 'Nicht konfiguriert',
+};
+
+const CHANNEL_LABEL: Record<NotificationRow['deliveries'][number]['channel'], string> = {
+  email: 'E-Mail',
+  whatsapp_business: 'WhatsApp',
+  telegram: 'Telegram',
 };
 
 const EMAIL_ERRORS: Record<string, string> = {
-  provider_unavailable: 'Der E-Mail-Dienst ist vorübergehend nicht erreichbar.',
+  provider_unavailable: 'Der Nachrichtendienst ist vorübergehend nicht erreichbar.',
   recipient_unavailable: 'Für dieses Konto liegt keine bestätigte E-Mail-Adresse vor.',
   bad_destination: 'Der geschützte Link konnte nicht erstellt werden.',
-  rate_limited: 'Der E-Mail-Dienst hat den Versand vorübergehend begrenzt.',
-  provider_rejected: 'Der E-Mail-Dienst hat die Nachricht abgelehnt.',
+  rate_limited: 'Der Nachrichtendienst hat die Nachricht vorübergehend begrenzt.',
+  provider_rejected: 'Der Nachrichtendienst hat die Nachricht abgelehnt.',
+  not_linked: 'Der Kanal ist nicht verbunden.',
+  consent_missing: 'Die Zustimmung für diesen Kanal fehlt.',
 };
 
 function canOpenPath(path: string, area: NotificationArea) {
@@ -54,6 +69,9 @@ export function NotificationCenter({ area }: { area: NotificationArea }) {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState('');
+  const [markingAll, setMarkingAll] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
 
   const reload = useCallback(async () => {
     setFailed(false);
@@ -64,10 +82,11 @@ export function NotificationCenter({ area }: { area: NotificationArea }) {
     }
     try {
       const [notifications, channelStatus] = await Promise.all([
-        loadNotifications(),
+        loadNotifications(0),
         loadNotificationChannels(),
       ]);
       setRows(notifications);
+      setHasMore(notifications.length === 100);
       setChannels(channelStatus);
     } catch {
       setFailed(true);
@@ -75,10 +94,13 @@ export function NotificationCenter({ area }: { area: NotificationArea }) {
   }, [userId]);
 
   useEffect(() => {
-    setRows(null);
-    setChannels(null);
-    setMessage('');
-    void reload();
+    const timer = window.setTimeout(() => {
+      setRows(null);
+      setChannels(null);
+      setMessage('');
+      void reload();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [reload]);
 
   const markReadAndOpen = async (row: NotificationRow) => {
@@ -101,31 +123,79 @@ export function NotificationCenter({ area }: { area: NotificationArea }) {
     }
   };
 
-  const retry = async (row: NotificationRow) => {
-    if (!row.email_delivery_id) return;
+  const markRead = async (row: NotificationRow) => {
+    if (row.read_at) return;
     setBusy(row.id);
     setMessage('');
     try {
-      await retryNotificationEmail(row.email_delivery_id);
+      await markNotificationRead(row.id);
       setRows((current) => current?.map((item) => item.id === row.id
-        ? { ...item, email_status: 'pending', email_error_code: null, email_retryable: false }
+        ? { ...item, read_at: new Date().toISOString() }
         : item) ?? null);
-      setMessage('Die E-Mail wurde für einen erneuten Versuch vorgemerkt.');
     } catch {
-      setMessage('Der erneute E-Mail-Versuch ist derzeit nicht möglich.');
+      setMessage('Die Mitteilung konnte nicht als gelesen markiert werden.');
     } finally {
       setBusy(null);
     }
   };
 
-  const emailActive = channels?.some((channel) => channel.channel === 'email' && channel.active) ?? false;
+  const markAllRead = async () => {
+    setMarkingAll(true);
+    setMessage('');
+    try {
+      await markAllNotificationsRead();
+      const readAt = new Date().toISOString();
+      setRows((current) => current?.map((row) => ({ ...row, read_at: row.read_at ?? readAt })) ?? null);
+      setMessage('Alle Mitteilungen wurden als gelesen markiert.');
+    } catch {
+      setMessage('Mitteilungen konnten nicht als gelesen markiert werden.');
+    } finally {
+      setMarkingAll(false);
+    }
+  };
+
+  const loadMore = async () => {
+    if (!rows || loadingMore) return;
+    setLoadingMore(true);
+    setMessage('');
+    try {
+      const next = await loadNotifications(rows.length);
+      setRows((current) => current ? [...current, ...next] : next);
+      setHasMore(next.length === 100);
+    } catch {
+      setMessage('Ältere Mitteilungen konnten nicht geladen werden.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const retry = async (deliveryId: string) => {
+    setBusy(deliveryId);
+    setMessage('');
+    try {
+      await retryNotificationEmail(deliveryId);
+      setMessage('Der erneute Versand wurde vorgemerkt.');
+      await reload();
+    } catch {
+      setMessage('Der erneute Versand ist derzeit nicht möglich.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const unreadCount = rows?.filter((row) => !row.read_at).length ?? 0;
 
   return (
     <div className="space-y-8" data-testid={`notification-center-${area}`}>
       <PageHeader
         title="Mitteilungen"
         text="Termin- und Betreuungshinweise in Ihrem geschützten Bereich."
-        action={<Button asChild variant="outline"><Link href={SETTINGS_PATHS[area]}>Einstellungen</Link></Button>}
+        action={<div className="flex flex-wrap gap-2">
+          {unreadCount > 0 && <Button variant="outline" onClick={() => void markAllRead()} disabled={markingAll}>
+            {markingAll ? 'Wird markiert …' : 'Alle als gelesen markieren'}
+          </Button>}
+          <Button asChild variant="outline"><Link href={SETTINGS_PATHS[area]}>Einstellungen</Link></Button>
+        </div>}
       />
 
       <NotificationPreferences area={area} showInboxLink={false} />
@@ -157,26 +227,26 @@ export function NotificationCenter({ area }: { area: NotificationArea }) {
                     <p className="mt-2 text-sm text-muted-foreground">{formatDateTime(row.created_at)}</p>
                     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
                       <span className="font-semibold text-primary"><Check className="mr-1 inline h-4 w-4" />In-App verfügbar</span>
-                      {row.email_status && (
-                        <span className="text-muted-foreground" data-testid={`email-status-${row.id}`}>
-                          <Mail className="mr-1 inline h-4 w-4" />
-                          {EMAIL_STATUS[row.email_status]}
-                          {row.email_error_code && ` · ${EMAIL_ERRORS[row.email_error_code] ?? 'Versand fehlgeschlagen.'}`}
+                      {row.deliveries?.map((delivery) => (
+                        <span key={delivery.id} className="text-muted-foreground" data-testid={`delivery-status-${delivery.id}`}>
+                          {delivery.channel === 'email' ? <Mail className="mr-1 inline h-4 w-4" /> : null}
+                          {CHANNEL_LABEL[delivery.channel]}: {DELIVERY_STATUS[delivery.status]}
+                          {delivery.error_code && ` · ${EMAIL_ERRORS[delivery.error_code] ?? 'Versand fehlgeschlagen.'}`}
                         </span>
-                      )}
+                      ))}
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2 sm:justify-end">
-                    {row.email_status === 'failed' && row.email_retryable && emailActive && (
-                      <Button
-                        variant="outline"
-                        onClick={() => void retry(row)}
-                        disabled={busy === row.id}
-                        data-testid={`button-retry-email-${row.id}`}
-                      >
-                        <RefreshCw className="h-4 w-4" /> E-Mail erneut versuchen
+                    {!row.read_at && <Button variant="outline" onClick={() => void markRead(row)} disabled={busy === row.id}>
+                      Als gelesen markieren
+                    </Button>}
+                    {row.deliveries?.filter((delivery) => delivery.status === 'failed' && delivery.retryable).map((delivery) => (
+                      <Button key={delivery.id} variant="outline" onClick={() => void retry(delivery.id)}
+                        disabled={busy === delivery.id || !channels?.some((channel) => channel.channel === delivery.channel && channel.active)}
+                        data-testid={`button-retry-${delivery.channel}-${row.id}`}>
+                        <RefreshCw className="h-4 w-4" /> {CHANNEL_LABEL[delivery.channel]} erneut versuchen
                       </Button>
-                    )}
+                    ))}
                     <Button
                       onClick={() => void markReadAndOpen(row)}
                       disabled={busy === row.id || !validPath}
@@ -190,6 +260,13 @@ export function NotificationCenter({ area }: { area: NotificationArea }) {
             );
           })}
         </ul>
+      )}
+      {!failed && rows && rows.length > 0 && hasMore && (
+        <div className="flex justify-center">
+          <Button variant="outline" onClick={() => void loadMore()} disabled={loadingMore}>
+            {loadingMore ? 'Wird geladen …' : 'Ältere Mitteilungen laden'}
+          </Button>
+        </div>
       )}
     </div>
   );

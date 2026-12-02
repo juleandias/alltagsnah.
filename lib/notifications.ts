@@ -5,16 +5,43 @@ export type NotificationCategory =
   | 'reminders'
   | 'helper_requests'
   | 'service_records'
-  | 'qualifications';
+  | 'qualifications'
+  | 'requests';
 
 export type NotificationPreferences = {
   in_app_enabled: boolean;
   email_enabled: boolean;
+  whatsapp_enabled: boolean;
+  telegram_enabled: boolean;
+  topic_appointment_reminders: boolean;
+  topic_new_requests: boolean;
+  topic_document_expiry: boolean;
+  topic_booking_changes: boolean;
+  topic_billing: boolean;
 };
 
 export type NotificationChannel = {
   channel: 'email' | 'whatsapp_business' | 'telegram';
   active: boolean;
+  has_error?: boolean;
+  public_handle?: string | null;
+};
+
+export type NotificationConnection = {
+  channel: 'whatsapp_business' | 'telegram';
+  status: 'not_connected' | 'pending' | 'connected' | 'disconnected' | 'error';
+  destination_hint: string | null;
+  verified_at: string | null;
+  error_code: string | null;
+  verification_pending: boolean;
+};
+
+export type NotificationDelivery = {
+  id: string;
+  channel: 'email' | 'whatsapp_business' | 'telegram';
+  status: 'pending' | 'sending' | 'sent' | 'delivered' | 'failed' | 'disabled' | 'not_configured';
+  error_code: string | null;
+  retryable: boolean;
 };
 
 export type NotificationRow = {
@@ -25,10 +52,7 @@ export type NotificationRow = {
   secure_path: string;
   created_at: string;
   read_at: string | null;
-  email_delivery_id: string | null;
-  email_status: 'pending' | 'sending' | 'delivered' | 'failed' | 'disabled' | 'not_configured' | null;
-  email_error_code: string | null;
-  email_retryable: boolean;
+  deliveries: NotificationDelivery[];
 };
 
 export type ProviderNotificationRule = {
@@ -57,6 +81,7 @@ export const NOTIFICATION_CATEGORIES: { key: NotificationCategory; label: string
   { key: 'helper_requests', label: 'Vertretungsbitten', description: 'Bitten um Vertretung aus dem Helferteam' },
   { key: 'service_records', label: 'Leistungsnachweise', description: 'Fehlende Nachweise nach einem Einsatz' },
   { key: 'qualifications', label: 'Qualifikationen', description: 'Einträge mit bald ablaufendem Datum' },
+  { key: 'requests', label: 'Neue Anfragen', description: 'Neue Betreuungsanfragen an Ihr Team' },
 ];
 
 export const NOTIFICATION_PATHS: Record<NotificationArea, string> = {
