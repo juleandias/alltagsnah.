@@ -42,7 +42,7 @@ export function HelperSelect({
       console.error('assign failed', error);
       toast.error(
         isAppointmentConflict(error)
-          ? 'Dieser Helfer hat zu dieser Zeit bereits einen anderen Termin.'
+          ? 'Dieser Helfer ist in diesem Zeitraum bereits eingeplant oder abwesend.'
           : 'Die Zuteilung hat nicht geklappt.'
       );
       return;

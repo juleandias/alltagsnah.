@@ -19,6 +19,15 @@ export type ProviderCalendarEntry = {
   service_name: string;
 };
 
+export type ProviderUnavailabilityPeriod = {
+  id: string;
+  helper_id: string;
+  helper_name: string;
+  starts_at: string;
+  ends_at: string;
+  display_starts_at?: string;
+};
+
 export type CalendarFilterOption = {
   id: string;
   label: string;

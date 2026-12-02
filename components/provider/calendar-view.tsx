@@ -1,15 +1,24 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { differenceInMinutes, endOfWeek, format, isSameDay, startOfWeek, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
-import { ArrowLeft, ArrowRight, CalendarDays, Clock3, MapPin, RefreshCw, Users } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, CalendarOff, Clock3, MapPin, RefreshCw, Trash2, Users } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { StatusBadge } from '@/components/status-badge';
 import { CancelAppointmentButton, HelperSelect } from '@/components/provider/appointment-actions';
 import type { TeamMember } from '@/components/provider/data';
-import type { CalendarFilterOption, ProviderCalendarEntry, ProviderCalendarFilter, ProviderCalendarView } from '@/lib/provider-calendar';
+import type {
+  CalendarFilterOption,
+  ProviderCalendarEntry,
+  ProviderCalendarFilter,
+  ProviderCalendarView,
+  ProviderUnavailabilityPeriod,
+} from '@/lib/provider-calendar';
 import { APPOINTMENT_STATUS, formatDuration } from '@/lib/format';
 
 type CalendarFilters = {
@@ -23,19 +32,27 @@ type CalendarViewProps = {
   view: ProviderCalendarView;
   date: Date;
   entries: ProviderCalendarEntry[];
+  unavailability: ProviderUnavailabilityPeriod[];
   team: TeamMember[] | null;
   customers: CalendarFilterOption[];
   services: CalendarFilterOption[];
   filters: CalendarFilters;
   loading: boolean;
   failed: boolean;
+  unavailabilityReady: boolean;
   onViewChange: (view: ProviderCalendarView) => void;
   onNavigate: (direction: -1 | 1) => void;
   onToday: () => void;
   onFilterChange: (filter: ProviderCalendarFilter, value: string) => void;
+  onAddUnavailability: (period: { helperId: string; startsAt: string; endsAt: string }) => Promise<{ code?: string; message?: string } | null>;
+  onRemoveUnavailability: (periodId: string) => Promise<{ code?: string; message?: string } | null>;
   onChanged: () => void;
   onRetry: () => void;
 };
+
+type CalendarTimelineItem =
+  | { kind: 'appointment'; sortAt: string; entry: ProviderCalendarEntry }
+  | { kind: 'unavailability'; sortAt: string; period: ProviderUnavailabilityPeriod };
 
 const viewLabels: Record<ProviderCalendarView, string> = {
   day: 'Tag',
@@ -62,31 +79,79 @@ export function CalendarView({
   view,
   date,
   entries,
+  unavailability,
   team,
   customers,
   services,
   filters,
   loading,
   failed,
+  unavailabilityReady,
   onViewChange,
   onNavigate,
   onToday,
   onFilterChange,
+  onAddUnavailability,
+  onRemoveUnavailability,
   onChanged,
   onRetry,
 }: CalendarViewProps) {
-  const sortedEntries = useMemo(
-    () => [...entries].sort((a, b) => parseISO(a.starts_at).getTime() - parseISO(b.starts_at).getTime()),
-    [entries]
-  );
-  const groupedEntries = useMemo(() => {
-    const groups = new Map<string, ProviderCalendarEntry[]>();
-    for (const entry of sortedEntries) {
-      const key = format(parseISO(entry.starts_at), 'yyyy-MM-dd');
-      groups.set(key, [...(groups.get(key) ?? []), entry]);
+  const [helperId, setHelperId] = useState('');
+  const [startsAt, setStartsAt] = useState('');
+  const [endsAt, setEndsAt] = useState('');
+  const [savingUnavailability, setSavingUnavailability] = useState(false);
+  const [deletingPeriodId, setDeletingPeriodId] = useState<string | null>(null);
+  const teamMembers = useMemo(() => team ?? [], [team]);
+  const timeline = useMemo<CalendarTimelineItem[]>(() => [
+    ...entries.map((entry) => ({ kind: 'appointment' as const, sortAt: entry.starts_at, entry })),
+    ...unavailability.map((period) => ({
+      kind: 'unavailability' as const,
+      sortAt: period.display_starts_at ?? period.starts_at,
+      period,
+    })),
+  ].sort((a, b) => Date.parse(a.sortAt) - Date.parse(b.sortAt)), [entries, unavailability]);
+  const groupedTimeline = useMemo(() => {
+    const groups = new Map<string, CalendarTimelineItem[]>();
+    for (const item of timeline) {
+      const key = format(parseISO(item.sortAt), 'yyyy-MM-dd');
+      groups.set(key, [...(groups.get(key) ?? []), item]);
     }
     return [...groups.entries()];
-  }, [sortedEntries]);
+  }, [timeline]);
+
+  const createUnavailability = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const start = new Date(startsAt);
+    const end = new Date(endsAt);
+    if (!helperId || Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return;
+    setSavingUnavailability(true);
+    const error = await onAddUnavailability({
+      helperId,
+      startsAt: start.toISOString(),
+      endsAt: end.toISOString(),
+    });
+    setSavingUnavailability(false);
+    if (error) {
+      toast.error(error.code === '23P01'
+        ? 'Der Zeitraum überschneidet sich mit einem Termin oder einer bestehenden Abwesenheit.'
+        : 'Die Abwesenheit konnte nicht gespeichert werden.');
+      return;
+    }
+    setStartsAt('');
+    setEndsAt('');
+    toast.success('Abwesenheit eingetragen.');
+  };
+
+  const deleteUnavailability = async (periodId: string) => {
+    setDeletingPeriodId(periodId);
+    const error = await onRemoveUnavailability(periodId);
+    setDeletingPeriodId(null);
+    if (error) {
+      toast.error('Die Abwesenheit konnte nicht entfernt werden.');
+      return;
+    }
+    toast.success('Abwesenheit entfernt.');
+  };
 
   const navigate = (direction: -1 | 1) => {
     onNavigate(direction);
@@ -181,9 +246,81 @@ export function CalendarView({
         </div>
       </header>
 
+      {unavailabilityReady ? (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5" aria-labelledby="unavailability-title">
+          <div className="flex items-start gap-3">
+            <CalendarOff className="mt-0.5 h-5 w-5 shrink-0 text-amber-800" aria-hidden="true" />
+            <div>
+              <h2 id="unavailability-title" className="font-bold text-amber-950">Team-Abwesenheit eintragen</h2>
+              <p className="mt-1 text-sm text-amber-900/80">Während dieses Zeitraums wird die Person nicht für neue Termine eingeplant.</p>
+            </div>
+          </div>
+          {!team ? (
+            <p className="mt-4 text-sm text-amber-950">Teammitglieder werden geladen.</p>
+          ) : teamMembers.length === 0 ? (
+            <p className="mt-4 text-sm text-amber-950">In diesem Team sind noch keine Personen eingetragen.</p>
+          ) : (
+            <form onSubmit={(event) => void createUnavailability(event)} className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr_auto] xl:items-end">
+              <div className="space-y-1.5">
+                <Label htmlFor="unavailability-helper">Person im Team</Label>
+                <Select value={helperId || 'none'} onValueChange={(value) => setHelperId(value === 'none' ? '' : value)}>
+                  <SelectTrigger id="unavailability-helper" className="bg-background">
+                    <SelectValue placeholder="Person auswählen" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Person auswählen</SelectItem>
+                    {teamMembers.map((member) => (
+                      <SelectItem key={member.user_id} value={member.user_id}>
+                        {member.profiles?.full_name || 'Ohne Namen'}{member.role !== 'helper' ? ' (Team)' : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="unavailability-start">Von</Label>
+                <Input
+                  id="unavailability-start"
+                  type="datetime-local"
+                  value={startsAt}
+                  onChange={(event) => setStartsAt(event.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="unavailability-end">Bis</Label>
+                <Input
+                  id="unavailability-end"
+                  type="datetime-local"
+                  value={endsAt}
+                  onChange={(event) => setEndsAt(event.target.value)}
+                  required
+                />
+              </div>
+              <Button
+                type="submit"
+                disabled={savingUnavailability || !helperId || !startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt)}
+                className="sm:col-span-2 xl:col-span-1"
+              >
+                {savingUnavailability ? <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" /> : <CalendarOff className="h-4 w-4" aria-hidden="true" />}
+                Abwesenheit speichern
+              </Button>
+            </form>
+          )}
+        </section>
+      ) : !loading ? (
+        <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          Abwesenheiten sind noch nicht verfügbar. Der übrige Kalender funktioniert weiterhin.
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
-          {loading ? 'Termine werden geladen …' : `${entries.length} ${entries.length === 1 ? 'Termin' : 'Termine'} im Zeitraum`}
+          {loading
+            ? 'Termine werden geladen …'
+            : unavailabilityReady
+              ? `${entries.length} ${entries.length === 1 ? 'Termin' : 'Termine'} und ${unavailability.length} ${unavailability.length === 1 ? 'Abwesenheit' : 'Abwesenheiten'} im Zeitraum`
+              : `${entries.length} ${entries.length === 1 ? 'Termin' : 'Termine'} im Zeitraum`}
         </p>
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -206,20 +343,22 @@ export function CalendarView({
             <div key={item} className="h-28 animate-pulse rounded-2xl border border-border/60 bg-muted/50" />
           ))}
         </div>
-      ) : sortedEntries.length === 0 ? (
+      ) : groupedTimeline.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
             <CalendarDays className="h-5 w-5" aria-hidden="true" />
           </div>
-          <h2 className="mt-4 text-lg font-bold text-foreground">Keine Termine in dieser Auswahl</h2>
+          <h2 className="mt-4 text-lg font-bold text-foreground">Keine Termine oder Abwesenheiten in dieser Auswahl</h2>
           <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-muted-foreground">
-            Für diesen Zeitraum und die gewählten Filter sind keine Termine vorhanden. Ändern Sie die Filter oder wechseln Sie den Zeitraum.
+            Für diesen Zeitraum und die gewählten Filter sind keine Einträge vorhanden. Ändern Sie die Filter oder wechseln Sie den Zeitraum.
           </p>
         </div>
       ) : (
         <div className="space-y-6">
-          {groupedEntries.map(([dayKey, dayEntries]) => {
-            const dayDate = parseISO(dayEntries[0].starts_at);
+          {groupedTimeline.map(([dayKey, dayItems]) => {
+            const dayDate = parseISO(dayItems[0].sortAt);
+            const dayAppointments = dayItems.filter((item) => item.kind === 'appointment').length;
+            const dayUnavailability = dayItems.length - dayAppointments;
             return (
               <section key={dayKey} aria-label={format(dayDate, 'EEEE, d. MMMM', { locale: de })}>
                 <div className="mb-2 flex items-center gap-3">
@@ -227,10 +366,45 @@ export function CalendarView({
                     {view === 'day' ? 'Tagesplan' : format(dayDate, 'EEEE, d. MMMM', { locale: de })}
                   </h2>
                   <span className="h-px flex-1 bg-border/70" />
-                  <span className="text-xs font-medium text-muted-foreground">{dayEntries.length} {dayEntries.length === 1 ? 'Termin' : 'Termine'}</span>
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {dayAppointments} {dayAppointments === 1 ? 'Termin' : 'Termine'} · {dayUnavailability} {dayUnavailability === 1 ? 'Abwesenheit' : 'Abwesenheiten'}
+                  </span>
                 </div>
                 <div className="space-y-2">
-                  {dayEntries.map((entry) => {
+                  {dayItems.map((item) => {
+                    if (item.kind === 'unavailability') {
+                      const period = item.period;
+                      return (
+                        <article key={`unavailability-${period.id}`} className="rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm sm:p-5">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="flex min-w-0 items-start gap-3">
+                              <CalendarOff className="mt-1 h-5 w-5 shrink-0 text-amber-800" aria-hidden="true" />
+                              <div>
+                                <h3 className="font-bold text-amber-950">Nicht verfügbar · {period.helper_name}</h3>
+                                <p className="mt-1 text-sm text-amber-900">
+                                  {format(parseISO(period.starts_at), 'd. MMM yyyy, HH:mm', { locale: de })}
+                                  {' – '}
+                                  {format(parseISO(period.ends_at), 'd. MMM yyyy, HH:mm', { locale: de })}
+                                </p>
+                              </div>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={deletingPeriodId === period.id}
+                              onClick={() => void deleteUnavailability(period.id)}
+                            >
+                              {deletingPeriodId === period.id
+                                ? <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                : <Trash2 className="h-4 w-4" aria-hidden="true" />}
+                              Entfernen
+                            </Button>
+                          </div>
+                        </article>
+                      );
+                    }
+                    const entry = item.entry;
                     const status = statusInfo(entry.status);
                     const start = parseISO(entry.starts_at);
                     const end = parseISO(entry.ends_at);

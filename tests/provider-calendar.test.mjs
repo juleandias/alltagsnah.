@@ -11,6 +11,7 @@ import {
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const conflictMigration = read('supabase/migrations/20261201130000_provider_appointment_conflicts.sql');
+const unavailabilityMigration = read('supabase/migrations/20261202130000_helper_unavailability_periods.sql');
 const calendarPage = read('app/provider/calendar/page.tsx');
 const calendarUi = read('components/provider/calendar-view.tsx');
 const scheduleDialog = read('components/provider/schedule-dialog.tsx');
@@ -98,10 +99,59 @@ test('database serializes scheduling and assignment checks before inserting or r
   assert.match(conflictMigration, /GRANT EXECUTE ON FUNCTION public\.assign_helper[\s\S]*?TO authenticated/);
 });
 
+test('manager-only unavailability is organization-scoped and blocks overlapping schedule or reassignment', () => {
+  assert.match(unavailabilityMigration, /CREATE TABLE IF NOT EXISTS public\.helper_unavailability_periods/);
+  assert.match(unavailabilityMigration, /organization_id uuid NOT NULL/);
+  assert.match(unavailabilityMigration, /helper_id uuid NOT NULL/);
+  assert.match(unavailabilityMigration, /ALTER TABLE public\.helper_unavailability_periods ENABLE ROW LEVEL SECURITY/);
+  assert.match(unavailabilityMigration, /REVOKE ALL ON public\.helper_unavailability_periods FROM PUBLIC, anon, authenticated/);
+  assert.match(unavailabilityMigration, /USING \(public\.is_org_admin\(organization_id\)\)/);
+  assert.match(unavailabilityMigration, /organization_id = p_organization AND user_id = p_helper/);
+  assert.match(unavailabilityMigration, /public\.is_org_admin\(p_organization\)/);
+  assert.match(unavailabilityMigration, /CREATE OR REPLACE FUNCTION public\.delete_helper_unavailability/);
+  assert.match(unavailabilityMigration, /REVOKE ALL ON FUNCTION public\.create_helper_unavailability[\s\S]*?FROM PUBLIC, anon, authenticated/);
+  assert.match(unavailabilityMigration, /REVOKE ALL ON FUNCTION public\.delete_helper_unavailability[\s\S]*?FROM PUBLIC, anon, authenticated/);
+
+  const create = unavailabilityMigration.match(/CREATE OR REPLACE FUNCTION public\.create_helper_unavailability[\s\S]*?\n\$\$;/)?.[0] ?? '';
+  assert.match(create, /u\.organization_id = p_organization/);
+  assert.match(create, /u\.helper_id = p_helper/);
+  assert.match(create, /a\.organization_id = p_organization/);
+  assert.match(create, /a\.starts_at < p_ends/);
+  assert.match(create, /a\.ends_at > p_starts/);
+
+  const schedule = unavailabilityMigration.match(/CREATE OR REPLACE FUNCTION public\.schedule_appointment[\s\S]*?\n\$\$;/)?.[0] ?? '';
+  const assign = unavailabilityMigration.match(/CREATE OR REPLACE FUNCTION public\.assign_helper[\s\S]*?\n\$\$;/)?.[0] ?? '';
+  for (const routine of [schedule, assign]) {
+    assert.match(routine, /pg_advisory_xact_lock\(hashtextextended\(p_helper::text, 0\)\)/);
+    assert.match(routine, /u\.organization_id = v_org/);
+    assert.match(routine, /u\.helper_id = p_helper/);
+    assert.match(routine, /u\.starts_at < (?:p_ends|v_ends)/);
+    assert.match(routine, /u\.ends_at > (?:p_starts|v_starts)/);
+    assert.match(routine, /ERRCODE = '23P01'/);
+  }
+  assert.match(unavailabilityMigration, /ERRCODE = '23P01'[\s\S]*?overlapping appointment/);
+});
+
+test('provider calendar loads, shows, adds and removes organization helper unavailability', () => {
+  const query = calendarPage.match(/\.from\('helper_unavailability_periods'\)[\s\S]*?\.limit\(1000\)/)?.[0] ?? '';
+  assert.match(query, /\.eq\('organization_id', orgId\)/);
+  assert.match(query, /\.lt\('starts_at', range\.end\.toISOString\(\)\)/);
+  assert.match(query, /\.gt\('ends_at', range\.start\.toISOString\(\)\)/);
+  assert.match(calendarPage, /supabase\.rpc\('create_helper_unavailability'/);
+  assert.match(calendarPage, /supabase\.rpc\('delete_helper_unavailability'/);
+  assert.match(calendarPage, /unavailabilityReady/);
+  assert.match(calendarUi, /Team-Abwesenheit eintragen/);
+  assert.match(calendarUi, /Nicht verfügbar/);
+  assert.match(calendarUi, /dayItems\.map/);
+  assert.match(calendarUi, /onRemoveUnavailability/);
+  assert.match(scheduleDialog, /bereits eingeplant oder abwesend/);
+  assert.match(appointmentActions, /bereits eingeplant oder abwesend/);
+});
+
 test('collision responses are explained while recurring scheduling still reports partial success', () => {
   assert.match(scheduleDialog, /error\.code === '23P01'/);
-  assert.match(scheduleDialog, /Ein weiterer Termin überschneidet sich mit einem anderen Einsatz/);
+  assert.match(scheduleDialog, /Ein weiterer Zeitraum ist bereits belegt oder als Abwesenheit eingetragen/);
   assert.match(appointmentActions, /error\.code === '23P01'/);
-  assert.match(appointmentActions, /bereits einen anderen Termin/);
+  assert.match(appointmentActions, /bereits eingeplant oder abwesend/);
   assert.match(scheduleDialog, /seriesDates\(date, booking\.frequency/);
 });

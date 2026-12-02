@@ -63,10 +63,10 @@ export function ScheduleDialog({ booking, team, onScheduled }: { booking: Bookin
     }
     setSaving(false);
     if (ok === 0) {
-      toast.error(conflict ? 'Der Helfer ist zu dieser Zeit bereits für einen anderen Termin eingeplant.' : 'Der Termin konnte nicht geplant werden.');
+      toast.error(conflict ? 'Der Helfer ist in diesem Zeitraum bereits eingeplant oder abwesend.' : 'Der Termin konnte nicht geplant werden.');
       return;
     }
-    if (ok < dates.length && conflict) toast.warning(`${ok} von ${dates.length} Terminen wurden geplant. Ein weiterer Termin überschneidet sich mit einem anderen Einsatz.`);
+    if (ok < dates.length && conflict) toast.warning(`${ok} von ${dates.length} Terminen wurden geplant. Ein weiterer Zeitraum ist bereits belegt oder als Abwesenheit eingetragen.`);
     else if (ok < dates.length) toast.warning(`${ok} von ${dates.length} Terminen wurden geplant.`);
     else toast.success(ok === 1 ? 'Termin geplant.' : `${ok} Termine geplant.`);
     setOpen(false);
