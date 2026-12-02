@@ -6,12 +6,19 @@ const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
 const migration = read('supabase/migrations/20261130230000_neighborhood_assistance.sql');
+const stateRulesMigration = read('supabase/migrations/20261202160000_neighborhood_assistance_state_rules.sql');
 const page = read('app/app/neighborhood-help/page.tsx');
 const adminPage = read('app/admin/neighborhood-assistance/page.tsx');
 const verifier = read('supabase/functions/neighborhood-document-verify/index.ts');
 const types = read('lib/types.ts');
 
-test('state configuration defaults every state to unconfigured and seeds only NRW rules', () => {
+function readRulePayload(tag) {
+  const match = stateRulesMigration.match(new RegExp(`\\$${tag}\\$([\\s\\S]*?)\\$${tag}\\$::jsonb`));
+  assert.ok(match, `missing ${tag} rule payload`);
+  return JSON.parse(match[1]);
+}
+
+test('base migration defaults every state to unconfigured and seeds only NRW rules', () => {
   assert.match(migration, /configuration_status text NOT NULL DEFAULT 'not_configured'/);
   assert.match(migration, /supported_person_count_limit": null/);
   assert.match(migration, /'DE-NW','Nordrhein-Westfalen','configured'/);
@@ -22,6 +29,36 @@ test('state configuration defaults every state to unconfigured and seeds only NR
   assert.match(migration, /mags\.nrw\/startseite\/pflege-und-alter/);
   assert.match(page, /Regeln nicht hinterlegt/);
   assert.match(page, /wird nicht das NRW-Regelwerk angewendet/);
+});
+
+test('only source-checked state rules are configured and never inherit NRW data', () => {
+  const bwPayload = readRulePayload('bw');
+  const niPayload = readRulePayload('ni');
+  const updatedStates = [...stateRulesMigration.matchAll(/WHERE state_code = '([^']+)'/g)].map(([, code]) => code);
+  assert.deepEqual(updatedStates, ['DE-BW', 'DE-NI']);
+  assert.match(stateRulesMigration, /source_checked_at = DATE '2026-12-02'/);
+  assert.match(stateRulesMigration, /effective_from = DATE '2024-12-12'/);
+  assert.match(stateRulesMigration, /WHERE state_code = 'DE-BW'[\s\S]*?configuration_status = 'not_configured'/);
+  assert.match(stateRulesMigration, /effective_from = DATE '2025-10-15'/);
+  assert.match(stateRulesMigration, /WHERE state_code = 'DE-NI'[\s\S]*?configuration_status = 'not_configured'/);
+  assert.match(stateRulesMigration, /exclude_any_relationship_or_affinity/);
+  assert.match(stateRulesMigration, /maximum_compensation_percent_of_statutory_minimum_wage/);
+  assert.match(stateRulesMigration, /legal_source/);
+  assert.equal(bwPayload.supported_person_count_limit, 2);
+  assert.equal(bwPayload.minimum_helper_age, 16);
+  assert.equal(bwPayload.insurer_data_match_consent_required, false);
+  assert.equal(niPayload.supported_person_count_limit, 2);
+  assert.equal(niPayload.maximum_compensation_percent_of_statutory_minimum_wage, 85);
+  assert.equal(niPayload.formal_recognition_required, false);
+  assert.equal(bwPayload.preliminary_check_supported, false);
+  assert.equal(niPayload.preliminary_check_supported, false);
+  assert.doesNotMatch(stateRulesMigration, /state_code = 'DE-NW'/);
+  assert.match(page, /rules\?\.find\(\(r\) => r\.state_code === selectedState\)/);
+  assert.match(page, /configuredStateCodes\.has\(code\)/);
+  assert.match(page, /currentRule\.state_name/);
+  assert.match(page, /requirementSummary\.map/);
+  assert.match(page, /preliminary_check_supported/);
+  assert.doesNotMatch(page, /NRW_SOURCE/);
 });
 
 test('application fields stay limited to declarations, training, count, and evidence metadata', () => {

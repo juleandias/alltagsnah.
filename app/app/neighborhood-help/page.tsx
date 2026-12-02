@@ -111,7 +111,6 @@ const INSURER_LABELS: Record<AssistanceRecord['insurer_confirmation_status'], st
 
 const FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const NRW_SOURCE = 'https://www.mags.nrw/startseite/pflege-und-alter/alter-und-pflege/leben-mit-pflegebeduerftigkeit/unterstuetzung-fuer-0';
 
 function dateToday() {
   return new Date().toISOString().slice(0, 10);
@@ -253,6 +252,9 @@ export default function NeighborhoodHelpPage() {
   const monthlyExpenses = currentRecords
     .filter((r) => r.activity_date.slice(0, 7) === selectedMonth)
     .reduce((total, r) => total + Number(r.expense_amount || 0), 0);
+  const configuredStateCodes = new Set(
+    (rules ?? []).filter((rule) => rule.configuration_status === 'configured').map((rule) => rule.state_code),
+  );
 
   const saveApplication = async (event: FormEvent) => {
     event.preventDefault();
@@ -482,9 +484,17 @@ export default function NeighborhoodHelpPage() {
   const recipientOptions = managedRecipients;
   const relatedDocs = currentDocuments;
   const rulePayload = currentRule?.rule_payload ?? {};
+  const requirementSummary = Array.isArray(rulePayload.requirements_summary)
+    ? rulePayload.requirements_summary.filter((item): item is string => typeof item === 'string')
+    : [];
+  const platformCheckLimitations = Array.isArray(rulePayload.platform_check_limitations)
+    ? rulePayload.platform_check_limitations.filter((item): item is string => typeof item === 'string')
+    : [];
+  const legalSource = typeof rulePayload.legal_source === 'string' ? rulePayload.legal_source : null;
+  const supportsPreliminaryCheck = rulePayload.preliminary_check_supported !== false;
   const trainingPaths = Array.isArray(rulePayload.training_paths) ? rulePayload.training_paths : [];
   const hasTrainingEvidence = relatedDocs.some((document) => document.document_type === 'training' && document.status === 'available');
-  const apparentChecks: [string, boolean][] = hasConfiguredRules ? [
+  const apparentChecks: [string, boolean][] = hasConfiguredRules && supportsPreliminaryCheck ? [
     ['Freiwillige Hilfe erklärt', rulePayload.volunteer_declaration_required !== true || volunteerDeclared],
     ['Nicht bis zum zweiten Grad verwandt', rulePayload.exclude_relationship_within_second_degree !== true || !related],
     ['Kein gemeinsamer Haushalt', rulePayload.exclude_shared_household !== true || !sameHousehold],
@@ -498,7 +508,7 @@ export default function NeighborhoodHelpPage() {
     ],
     ['Datenabgleich-Einwilligung erklärt', rulePayload.insurer_data_match_consent_required !== true || insurerConsent],
   ] : [];
-  const apparentlyFulfilled = hasConfiguredRules && apparentChecks.every(([, complete]) => complete);
+  const apparentlyFulfilled = hasConfiguredRules && supportsPreliminaryCheck && apparentChecks.every(([, complete]) => complete);
 
   return (
     <div className="mx-auto max-w-5xl pb-12">
@@ -529,7 +539,7 @@ export default function NeighborhoodHelpPage() {
           <ShieldCheck className="mt-1 h-5 w-5 shrink-0 text-[#315e49]" />
           <div>
             <h2 className="font-display text-2xl">Für welches Bundesland gelten die Angaben?</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">Die Regeln unterscheiden sich je nach Bundesland. Nur NRW ist derzeit in der Plattform hinterlegt. Andere Länder bleiben ausdrücklich ungeprüft.</p>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">Die Regeln unterscheiden sich je nach Bundesland. Angezeigt werden nur Länder mit hinterlegter, überprüfter Quelle; alle übrigen bleiben ausdrücklich ungeprüft.</p>
           </div>
         </div>
         <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_1fr]">
@@ -545,7 +555,7 @@ export default function NeighborhoodHelpPage() {
           <div className="space-y-2">
             <Label htmlFor="state-select">Bundesland</Label>
             <select id="state-select" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm" value={selectedState} onChange={(e) => setSelectedState(e.target.value)} disabled={currentRecords.length > 0}>
-              {STATES.map(([code, name]) => <option key={code} value={code}>{code === 'DE-NW' ? `${name} · NRW-Regelwerk hinterlegt` : name}</option>)}
+              {STATES.map(([code, name]) => <option key={code} value={code}>{configuredStateCodes.has(code) ? `${name} · Regelstand hinterlegt` : name}</option>)}
             </select>
           </div>
         </div>
@@ -556,10 +566,29 @@ export default function NeighborhoodHelpPage() {
           </div>
           {hasConfiguredRules ? (
             <div className="mt-2 text-sm leading-6 text-[#53645b]">
-              <p>Diese Regelübersicht gilt nur für Nordrhein-Westfalen und ist keine Leistungszusage.</p>
+              <p>Diese Regelübersicht gilt nur für {currentRule.state_name} und ist keine Leistungszusage.</p>
               <p className="mt-1">Wirksam ab: <strong>{currentRule.effective_from ? formatDate(currentRule.effective_from) : 'Im Regel-Datensatz nicht angegeben'}</strong></p>
               {currentRule.source_checked_at && <p className="mt-1">Quelle zuletzt geprüft: <strong>{formatDate(currentRule.source_checked_at)}</strong></p>}
-              <a className="mt-2 inline-flex font-semibold text-[#315e49] underline underline-offset-4" href={currentRule.source_url ?? NRW_SOURCE} target="_blank" rel="noreferrer">Offizielle Hinweise öffnen</a>
+              {requirementSummary.length > 0 && (
+                <div className="mt-4">
+                  <p className="font-semibold">Hinterlegte Landesvoraussetzungen</p>
+                  <ul className="mt-2 list-disc space-y-1 pl-5">
+                    {requirementSummary.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                </div>
+              )}
+              {platformCheckLimitations.length > 0 && (
+                <div className="mt-4 rounded-xl border border-[#e7d3a8] bg-[#fbf5e8] p-3">
+                  <p className="font-semibold text-[#745c2b]">Von der Plattform nicht erfasst oder geprüft</p>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-[#745c2b]">
+                    {platformCheckLimitations.map((item) => <li key={item}>{item}</li>)}
+                  </ul>
+                </div>
+              )}
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
+                {currentRule.source_url && <a className="inline-flex font-semibold text-[#315e49] underline underline-offset-4" href={currentRule.source_url} target="_blank" rel="noreferrer">Offizielle Hinweise öffnen</a>}
+                {legalSource && <a className="inline-flex font-semibold text-[#315e49] underline underline-offset-4" href={legalSource} target="_blank" rel="noreferrer">Rechtsgrundlage öffnen</a>}
+              </div>
             </div>
           ) : <p className="mt-2 text-sm leading-6 text-[#745c2b]">Für {currentRule?.state_name ?? stateName(selectedState)} sind die Regeln noch nicht hinterlegt. Wir verwenden hier ausdrücklich nicht die NRW-Regeln. Eine Qualifikation für dieses Bundesland wird daher nicht angezeigt oder behauptet.</p>}
         </div>
@@ -639,7 +668,12 @@ export default function NeighborhoodHelpPage() {
                 </div>
                 <div className="mt-4 rounded-2xl border border-[#e7e9e2] p-4">
                   <div className="flex items-center gap-2"><Check className="h-4 w-4 text-[#315e49]" /><p className="font-bold">Vorläufiger Abgleich der Angaben</p></div>
-                  {hasConfiguredRules ? (
+                  {hasConfiguredRules && !supportsPreliminaryCheck ? (
+                    <div className="mt-2">
+                      <StatusPill tone="warn">Kein vollständiger automatischer Abgleich</StatusPill>
+                      <p className="mt-2 text-sm leading-6 text-muted-foreground">Die Landesregeln sind hinterlegt. Dieses Formular erfasst aber nicht alle Voraussetzungen; bitte prüfen Sie die Landesvoraussetzungen und die offizielle Quelle oben. Die Plattform entscheidet nicht über Anerkennung oder Erstattung.</p>
+                    </div>
+                  ) : hasConfiguredRules ? (
                     <>
                       <p className="mt-2"><StatusPill tone={apparentlyFulfilled ? 'good' : 'warn'}>{apparentlyFulfilled ? 'Angaben wirken mit der hinterlegten Regel vereinbar' : 'Angaben oder Nachweise noch offen'}</StatusPill></p>
                       <ul className="mt-3 space-y-2 text-sm">
