@@ -56,14 +56,17 @@ export function MfaSettings({ required = false }: { required?: boolean }) {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
 
-  const generateCodes = async () => {
+  const generateCodes = async (showFailureToast = true) => {
     const { data, error: err } = await supabase.rpc('generate_mfa_recovery_codes');
     if (err || !Array.isArray(data)) {
       console.error('recovery code generation failed', err);
-      toast.error('Die Wiederherstellungscodes konnten nicht erstellt werden. Bitte versuchen Sie es erneut.');
+      if (showFailureToast) {
+        toast.error('Die Wiederherstellungscodes konnten nicht erstellt werden. Bitte versuchen Sie es erneut.');
+      }
       return false;
     }
     setCodes(data as string[]);
@@ -104,8 +107,15 @@ export function MfaSettings({ required = false }: { required?: boolean }) {
       return;
     }
     await refresh();
-    await generateCodes();
+    const codesGenerated = await generateCodes(false);
     setEnrollment(null);
+    if (!codesGenerated) {
+      setStep('idle');
+      await load();
+      setBusy(false);
+      toast.warning('Die Zwei-Faktor-Anmeldung ist eingeschaltet, aber Wiederherstellungscodes konnten nicht erstellt werden. Sie können später neue Codes erzeugen.');
+      return;
+    }
     setBusy(false);
     toast.success('Die Zwei-Faktor-Anmeldung ist eingeschaltet.');
   };
