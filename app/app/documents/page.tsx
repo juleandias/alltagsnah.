@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { FAMILY_RECORD_SELECT, ServiceRecordCard, type RecordWithHelper } from '@/components/booking-details';
 import { EmptyState, ErrorNotice, LoadingBlock, PageHeader } from '@/components/feedback';
 import { DocumentVault } from '@/components/family/document-vault';
+import { FamilyInvoiceList } from '@/components/family/family-invoice-list';
 import { FamilyNeighborhoodReceipts } from '@/components/family/neighborhood-receipts';
 import { supabase } from '@/lib/supabase';
 
@@ -45,6 +46,7 @@ export default function DocumentsPage() {
       />
       <DocumentVault />
       <FamilyNeighborhoodReceipts />
+      <FamilyInvoiceList />
       <h2 className="mb-4 mt-12 font-display text-2xl">Leistungsnachweise</h2>
       {failed ? (
         <ErrorNotice text="Die Leistungsnachweise konnten nicht geladen werden." onRetry={load} />
