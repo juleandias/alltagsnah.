@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 type Delivery = {
   delivery_id: string;
@@ -14,6 +14,7 @@ type Delivery = {
 type Verification = { user_id: string; phone: string; code: string };
 type Channel = "email" | "whatsapp_business" | "telegram";
 type ErrorCode = "provider_unavailable" | "recipient_unavailable" | "bad_destination" | "rate_limited" | "provider_rejected";
+type AdminClient = SupabaseClient<any, "public">;
 
 const MAX_BODY_BYTES = 4096;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -69,14 +70,14 @@ function escapeHtml(value: string) {
   })[character]!);
 }
 
-async function rpc<T>(client: ReturnType<typeof createClient>, name: string, args: Record<string, unknown>) {
+async function rpc<T>(client: AdminClient, name: string, args: Record<string, unknown>) {
   const { data, error } = await client.rpc(name, args);
   if (error) throw new Error(error.code || "rpc_failed");
   return data as T;
 }
 
 async function setReady(
-  admin: ReturnType<typeof createClient>,
+  admin: AdminClient,
   channel: Channel,
   ready: boolean,
   publicHandle?: string | null,
@@ -124,7 +125,7 @@ async function providerError(response: Response, payload: unknown): Promise<Erro
 }
 
 async function claimDeliveries(
-  admin: ReturnType<typeof createClient>,
+  admin: AdminClient,
   channel: Channel,
   limit: number,
 ) {
@@ -136,7 +137,7 @@ async function claimDeliveries(
 }
 
 async function authorize(
-  admin: ReturnType<typeof createClient>,
+  admin: AdminClient,
   delivery: Delivery,
 ): Promise<boolean> {
   if (!delivery.destination || !safePath(delivery.secure_path)) return false;
@@ -147,7 +148,7 @@ async function authorize(
 }
 
 async function ackExternal(
-  admin: ReturnType<typeof createClient>,
+  admin: AdminClient,
   deliveryId: string,
   accepted: boolean,
   retryable: boolean,
@@ -164,7 +165,7 @@ async function ackExternal(
 }
 
 async function sendEmail(
-  admin: ReturnType<typeof createClient>,
+  admin: AdminClient,
   delivery: Delivery,
   apiKey: string,
   from: string,
@@ -239,7 +240,7 @@ async function sendEmail(
 }
 
 async function sendWhatsApp(
-  admin: ReturnType<typeof createClient>,
+  admin: AdminClient,
   delivery: Delivery,
   token: string,
   phoneNumberId: string,
@@ -309,7 +310,7 @@ async function sendWhatsApp(
 }
 
 async function sendTelegram(
-  admin: ReturnType<typeof createClient>,
+  admin: AdminClient,
   delivery: Delivery,
   token: string,
   appBase: string,
@@ -355,7 +356,7 @@ async function sendTelegram(
 }
 
 async function sendWhatsAppVerification(
-  admin: ReturnType<typeof createClient>,
+  admin: AdminClient,
   verification: Verification,
   token: string,
   phoneNumberId: string,

@@ -73,9 +73,12 @@ export function NotificationBell({ area }: { area: NotificationArea }) {
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void refreshCount(), 0);
     const timer = window.setInterval(() => void refreshCount(), 60_000);
+    const onNotificationsChanged = () => void refreshCount();
+    window.addEventListener('alltagsnah:notifications-changed', onNotificationsChanged);
     return () => {
       window.clearTimeout(initialLoad);
       window.clearInterval(timer);
+      window.removeEventListener('alltagsnah:notifications-changed', onNotificationsChanged);
     };
   }, [refreshCount]);
 

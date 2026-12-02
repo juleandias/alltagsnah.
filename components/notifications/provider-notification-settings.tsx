@@ -41,6 +41,7 @@ export function ProviderNotificationSettings() {
   const [helperId, setHelperId] = useState('');
   const [qualificationName, setQualificationName] = useState('');
   const [expiresOn, setExpiresOn] = useState('');
+  const [expiryBounds, setExpiryBounds] = useState<{ min: string; max: string } | null>(null);
 
   const load = useCallback(async () => {
     setFailed(false);
@@ -71,7 +72,15 @@ export function ProviderNotificationSettings() {
   }, [orgId]);
 
   useEffect(() => {
-    void load();
+    const timer = window.setTimeout(() => {
+      const now = new Date();
+      setExpiryBounds({
+        min: new Date(now.getTime() - 365 * 86400000).toISOString().slice(0, 10),
+        max: new Date(now.getTime() + 3650 * 86400000).toISOString().slice(0, 10),
+      });
+      void load();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [load]);
 
   const emailActive = channels?.some((channel) => channel.channel === 'email' && channel.active) ?? false;
@@ -287,8 +296,8 @@ export function ProviderNotificationSettings() {
                   type="date"
                   value={expiresOn}
                   onChange={(event) => setExpiresOn(event.target.value)}
-                  min={new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10)}
-                  max={new Date(Date.now() + 3650 * 86400000).toISOString().slice(0, 10)}
+                  min={expiryBounds?.min}
+                  max={expiryBounds?.max}
                   required
                   data-testid="input-qualification-expiry"
                 />

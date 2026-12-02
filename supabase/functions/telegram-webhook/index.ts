@@ -1,6 +1,7 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const MAX_BODY_BYTES = 32 * 1024;
+type AdminClient = SupabaseClient<any, "public">;
 
 function json(status = 200) {
   return new Response(status === 200 ? "ok" : "unavailable", {
@@ -27,7 +28,7 @@ async function telegramReply(token: string, chatId: string, text: string) {
   }).catch(() => undefined);
 }
 
-async function rpc<T>(client: ReturnType<typeof createClient>, name: string, args: Record<string, unknown>) {
+async function rpc<T>(client: AdminClient, name: string, args: Record<string, unknown>) {
   const { data, error } = await client.rpc(name, args);
   if (error) throw new Error(error.code || "rpc_failed");
   return data as T;

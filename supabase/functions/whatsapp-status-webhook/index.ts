@@ -1,6 +1,7 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const MAX_BODY_BYTES = 256 * 1024;
+type AdminClient = SupabaseClient<any, "public">;
 
 function text(body: string, status = 200) {
   return new Response(body, {
@@ -21,10 +22,12 @@ async function signature(secret: string, body: Uint8Array) {
     false,
     ["sign"],
   );
-  return `sha256=${toHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, body)))}`;
+  const message = new ArrayBuffer(body.byteLength);
+  new Uint8Array(message).set(body);
+  return `sha256=${toHex(new Uint8Array(await crypto.subtle.sign("HMAC", key, message)))}`;
 }
 
-async function rpc<T>(client: ReturnType<typeof createClient>, name: string, args: Record<string, unknown>) {
+async function rpc<T>(client: AdminClient, name: string, args: Record<string, unknown>) {
   const { data, error } = await client.rpc(name, args);
   if (error) throw new Error(error.code || "rpc_failed");
   return data as T;

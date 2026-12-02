@@ -14,6 +14,10 @@ function requireData<T>(data: T | null, error: { message: string } | null, fallb
   return data;
 }
 
+function announceNotificationChange() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('alltagsnah:notifications-changed'));
+}
+
 export async function loadNotificationPreferences() {
   const { data, error } = await supabase.rpc('get_my_notification_preferences');
   const rows = requireData(data as NotificationPreferences[] | null, error, 'Einstellungen konnten nicht geladen werden.');
@@ -52,11 +56,13 @@ export async function loadUnreadNotificationCount() {
 export async function markNotificationRead(id: string) {
   const { data, error } = await supabase.rpc('mark_my_notification_read', { p_notification_id: id });
   if (error || data !== true) throw new Error('Mitteilung konnte nicht als gelesen markiert werden.');
+  announceNotificationChange();
 }
 
 export async function markAllNotificationsRead() {
   const { data, error } = await supabase.rpc('mark_all_my_notifications_read');
   if (error) throw new Error('Mitteilungen konnten nicht als gelesen markiert werden.');
+  announceNotificationChange();
   return data as number;
 }
 
