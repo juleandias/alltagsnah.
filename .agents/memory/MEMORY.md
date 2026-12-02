@@ -1,1 +1,2 @@
 - [Supabase staging migrations](supabase-staging-migrations.md) — reach staging via eu-west-1 session pooler (direct host is IPv6); use npm supabase CLI v3, not Nix v2.
+- [Supabase Edge imports](supabase-edge-imports.md) — pin Edge SDK imports to esm.sh if the remote runtime cannot resolve the CLI-bundled npm package.
