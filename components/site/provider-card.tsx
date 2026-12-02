@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, MapPin } from 'lucide-react';
+import { ArrowRight, MapPin, ShieldCheck } from 'lucide-react';
 import { ServiceIcon } from '@/components/service-icon';
 import { formatPrice } from '@/lib/format';
 import { lowestPrice } from '@/lib/pricing';
@@ -25,6 +25,11 @@ export function ProviderCard({ provider, categories }: { provider: ProviderWithS
         )}
       </div>
       <h3 className="mt-5 font-display text-2xl">{provider.name}</h3>
+      {provider.status === 'active' && (
+        <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+          <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Plattformfreigabe
+        </p>
+      )}
       <p className="mt-1 flex items-center gap-1.5 text-muted-foreground">
         <MapPin className="h-4 w-4" /> {provider.city}
         {provider.service_area && ` · ${provider.service_area}`}

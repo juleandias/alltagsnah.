@@ -16,6 +16,19 @@ export type OnboardingValues = {
   providerEmail: string;
   providerDescription: string;
   joinCode: string;
+  professionalStatus: string;
+  businessName: string;
+  otherStatusExplanation: string;
+  serviceCategoryIds: string;
+  skills: string;
+  qualifications: string;
+  servicePostalCode: string;
+  serviceCity: string;
+  serviceRadiusKm: string;
+  availabilityDays: string;
+  availabilityNotes: string;
+  hourlyRate: string;
+  pricingNotes: string;
 };
 
 const COMMON_FIELDS = ['fullName', 'phone'] as const;
@@ -23,7 +36,22 @@ const COMMON_FIELDS = ['fullName', 'phone'] as const;
 const ROLE_FIELDS: Record<OnboardingRole, readonly (keyof OnboardingValues)[]> = {
   senior: [...COMMON_FIELDS, 'street', 'postalCode', 'city'],
   family: [...COMMON_FIELDS, 'recipientName', 'recipientCity'],
-  helper: [...COMMON_FIELDS],
+  helper: [
+    ...COMMON_FIELDS,
+    'professionalStatus',
+    'businessName',
+    'otherStatusExplanation',
+    'serviceCategoryIds',
+    'skills',
+    'qualifications',
+    'servicePostalCode',
+    'serviceCity',
+    'serviceRadiusKm',
+    'availabilityDays',
+    'availabilityNotes',
+    'hourlyRate',
+    'pricingNotes',
+  ],
   provider: [
     ...COMMON_FIELDS,
     'providerName',
@@ -52,6 +80,19 @@ export const EMPTY_ONBOARDING_VALUES: OnboardingValues = {
   providerEmail: '',
   providerDescription: '',
   joinCode: '',
+  professionalStatus: '',
+  businessName: '',
+  otherStatusExplanation: '',
+  serviceCategoryIds: '',
+  skills: '',
+  qualifications: '',
+  servicePostalCode: '',
+  serviceCity: '',
+  serviceRadiusKm: '',
+  availabilityDays: '',
+  availabilityNotes: '',
+  hourlyRate: '',
+  pricingNotes: '',
 };
 
 export function persistableOnboardingData(role: OnboardingRole, values: OnboardingValues) {

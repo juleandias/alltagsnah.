@@ -22,6 +22,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Stepper } from '@/components/family/wizard-parts';
 import { EMPTY_ONBOARDING_VALUES, type OnboardingRole, type OnboardingValues } from '@/lib/onboarding';
 import { cn } from '@/lib/utils';
+import { HelperOnboardingWizard } from '@/components/onboarding/helper-onboarding-wizard';
 
 export type { OnboardingRole, OnboardingValues } from '@/lib/onboarding';
 
@@ -96,7 +97,7 @@ function FieldFrame({
   );
 }
 
-export function OnboardingWizard({
+function StandardOnboardingWizard({
   role,
   initialValues,
   savedStep,
@@ -516,6 +517,11 @@ export function OnboardingWizard({
       </div>
     </section>
   );
+}
+
+export function OnboardingWizard(props: OnboardingWizardProps) {
+  if (props.role === 'helper') return <HelperOnboardingWizard {...props} />;
+  return <StandardOnboardingWizard {...props} />;
 }
 
 export default OnboardingWizard;

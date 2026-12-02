@@ -26,6 +26,19 @@ test('draft payloads contain only fields for the selected role and never the tea
   assert.deepEqual(persistableOnboardingData('helper', values), {
     fullName: 'Ada Example',
     phone: '0151 123456',
+    professionalStatus: '',
+    businessName: '',
+    otherStatusExplanation: '',
+    serviceCategoryIds: '',
+    skills: '',
+    qualifications: '',
+    servicePostalCode: '',
+    serviceCity: '',
+    serviceRadiusKm: '',
+    availabilityDays: '',
+    availabilityNotes: '',
+    hourlyRate: '',
+    pricingNotes: '',
   });
   assert.deepEqual(persistableOnboardingData('senior', values), {
     fullName: 'Ada Example',
@@ -38,6 +51,9 @@ test('draft payloads contain only fields for the selected role and never the tea
   assert.equal(Object.hasOwn(persistableOnboardingData('family', values), 'providerName'), false);
   assert.doesNotMatch(migration, /providerStreet/);
   assert.match(migration, /left\(btrim\(coalesce\(v_data->>'providerDescription', ''\)\), 1200\),\s*'',/);
+  const helperMigration = read('supabase/migrations/20261202150000_self_employed_helper_onboarding.sql');
+  assert.match(helperMigration, /'fullName','phone','professionalStatus','businessName'/);
+  assert.doesNotMatch(helperMigration, /'taxId'|'taxNumber'|'vatId'|'personalTaxId'/i);
 });
 
 test('draft reads and writes are account-scoped and client table access stays revoked', () => {

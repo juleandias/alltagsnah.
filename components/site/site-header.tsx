@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 const LINKS = [
   { href: '/hilfe-finden', label: 'Hilfe finden' },
   { href: '/anbieter', label: 'Anbieter' },
+  { href: '/helfer', label: 'Helferprofile' },
   { href: '/so-funktionierts', label: "So funktioniert's" },
   { href: '/#helfer', label: 'Helfer werden' },
   { href: '/fuer-anbieter', label: 'Für Anbieter' },

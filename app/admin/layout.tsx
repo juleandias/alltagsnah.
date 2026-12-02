@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ClipboardList, Gauge, HandHeart, History, KeyRound, Radio, Store, Timer, ToggleRight } from 'lucide-react';
+import { ClipboardList, FileCheck2, Gauge, HandHeart, History, KeyRound, Radio, Store, Timer, ToggleRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell, type NavItem } from '@/components/app-shell';
 import { AREA_DENIED_MESSAGE } from '@/components/area-guard';
@@ -16,6 +16,7 @@ import { supabase } from '@/lib/supabase';
 const NAV: NavItem[] = [
   { href: '/admin', label: 'Übersicht', icon: Gauge, mobile: true },
   { href: '/admin/providers', label: 'Anbieter prüfen', icon: Store, mobile: true },
+  { href: '/admin/helper-documents', label: 'Helfer prüfen', icon: FileCheck2, mobile: true },
   { href: '/admin/requests', label: 'Vermittlung', icon: ClipboardList, mobile: true },
   { href: '/admin/neighborhood-assistance', label: 'Nachbarschaftshilfe', icon: HandHeart },
   { href: '/admin/audit', label: 'Protokoll', icon: History, mobile: true },
