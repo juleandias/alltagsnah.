@@ -111,6 +111,10 @@ const INSURER_LABELS: Record<AssistanceRecord['insurer_confirmation_status'], st
 
 const FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const TK_RECEIPT_GUIDE_URL = 'https://www.tk.de/techniker/pflegeversicherung/ueberblick-pflegeleistungen-pflegegrade/zu-hause-gepflegt/angebote-unterstuetzung-alltag-entlastung-pflege/nachbarschaftshilfe-uebersicht-bundeslaender-2157582';
+const TK_RECEIPT_FORM_URL = 'https://caas.tk.de/headless/caas/v1/public/web/tkmedia/2169734/38c66c329241c7593f4fac058399021e/229dabcdc8f9e920c02bf767cf4729284e1348494042dd002f234a8b3a670ad1/rechnungsvordruck-entlastungsleistungen.pdf';
+const TK_RECEIPT_SOURCE_CHECKED_AT = '2026-12-02';
+type TailoredReceiptInsurer = 'tk';
 
 function dateToday() {
   return new Date().toISOString().slice(0, 10);
@@ -139,6 +143,75 @@ function escapeHtml(value: string | null | undefined) {
     '"': '&quot;',
     "'": '&#39;',
   })[character] ?? character);
+}
+
+function buildTkReceiptChecklist(record: AssistanceRecord) {
+  return {
+    insurer: 'Techniker Krankenkasse (TK)',
+    export_type: 'preparation_only_not_official_or_approved',
+    source_checked_at: TK_RECEIPT_SOURCE_CHECKED_AT,
+    source_urls: [TK_RECEIPT_GUIDE_URL, TK_RECEIPT_FORM_URL],
+    verified_receipt_fields: [
+      { field: 'service_date', label: 'Datum der Betreuung', value: record.activity_date },
+      { field: 'support_hours', label: 'Stundenzahl der Unterstützung', value: Number((record.duration_minutes / 60).toFixed(2)) },
+      { field: 'allowance_per_hour_eur', label: 'Aufwandsentschädigung pro Stunde', value: null, note: 'Not stored by the platform; enter the actual amount on the official TK form.' },
+      { field: 'amount_paid_eur', label: 'Gezahlter Betrag', value: null, note: 'Not stored by the platform; enter the actual amount on the official TK form.' },
+      { field: 'recipient_signature', label: 'Unterschrift der unterstützten Person', value: null, note: 'Must be completed outside the platform.' },
+      { field: 'helper_signature', label: 'Unterschrift der Nachbarschaftshilfe', value: null, note: 'Must be completed outside the platform.' },
+    ],
+    recorded_out_of_pocket_expenses_eur: Number(record.expense_amount),
+    recorded_expense_semantics: 'Actual out-of-pocket expenses only; not the hourly allowance or amount paid to the helper.',
+    omitted_personal_and_bank_details: 'The linked official TK form asks for personal, insurance, and payment details. They are not copied into this export.',
+    notice: 'This is a preparation checklist, not the official TK form, an insurer approval, or a promise of reimbursement. TK decides whether costs can be reimbursed.',
+  };
+}
+
+function buildTkReceiptChecklistHtml(record: AssistanceRecord) {
+  const hours = Number((record.duration_minutes / 60).toFixed(2));
+  return `<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <title>TK-Beleg vorbereiten</title>
+    <style>
+      body { font: 16px/1.6 system-ui, sans-serif; color: #253a32; background: #fff; padding: 32px; max-width: 760px; margin: auto; }
+      h1 { font: 32px Georgia, serif; }
+      h2 { margin-top: 28px; }
+      .notice { padding: 16px; background: #fbf5e8; border: 1px solid #e7d3a8; border-radius: 12px; }
+      dl { display: grid; grid-template-columns: 240px 1fr; border-top: 1px solid #d9ded8; }
+      dt, dd { margin: 0; padding: 10px 4px; border-bottom: 1px solid #d9ded8; }
+      dt { font-weight: 700; }
+      a { color: #315e49; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p>Private Vorbereitung · ${escapeHtml(formatDate(record.activity_date))}</p>
+      <h1>Techniker Krankenkasse: Beleg vorbereiten</h1>
+      <p class="notice"><strong>Kein offizielles TK-Formular und keine TK-Freigabe.</strong> Die Techniker Krankenkasse entscheidet selbst über Anerkennung und Erstattung.</p>
+      <h2>Aus diesem Datensatz übernommen</h2>
+      <dl>
+        <dt>Datum der Betreuung</dt><dd>${escapeHtml(record.activity_date)}</dd>
+        <dt>Stundenzahl der Unterstützung</dt><dd>${hours} Stunden</dd>
+      </dl>
+      <h2>Auf dem offiziellen TK-Formular ergänzen</h2>
+      <ul>
+        <li>Aufwandsentschädigung pro Stunde</li>
+        <li>Gezahlter Betrag</li>
+        <li>Unterschrift der unterstützten Person</li>
+        <li>Unterschrift der Nachbarschaftshilfe</li>
+        <li>Weitere persönliche, Versicherungs- und Zahlungsangaben, die das offizielle TK-Formular verlangt</li>
+      </ul>
+      <p>Die hier erfassten tatsächlichen Auslagen (${escapeHtml(euro(record.expense_amount))}) sind nicht die Aufwandsentschädigung oder der gezahlte Betrag an die Nachbarschaftshilfe. Diese Werte werden nicht geschätzt oder automatisch übertragen.</p>
+      <h2>Offizielle TK-Quellen</h2>
+      <ul>
+        <li><a href="${TK_RECEIPT_GUIDE_URL}">TK-Hinweise zur Nachbarschaftshilfe und Quittung</a></li>
+        <li><a href="${TK_RECEIPT_FORM_URL}">TK-Rechnungsvordruck für Entlastungsleistungen</a></li>
+      </ul>
+      <p>Quellen zuletzt geprüft am ${TK_RECEIPT_SOURCE_CHECKED_AT}. Reichen Sie für die offizielle Abrechnung das TK-Formular ausgefüllt und unterschrieben ein.</p>
+    </main>
+  </body>
+</html>`;
 }
 
 function StatusPill({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'good' | 'warn' }) {
@@ -183,6 +256,7 @@ export default function NeighborhoodHelpPage() {
   const [documentTarget, setDocumentTarget] = useState<'application' | 'record'>('application');
   const [selectedDocumentRecordId, setSelectedDocumentRecordId] = useState('');
   const [insurerUpdates, setInsurerUpdates] = useState<Record<string, { status: AssistanceRecord['insurer_confirmation_status']; note: string }>>({});
+  const [tailoredInsurerByRecord, setTailoredInsurerByRecord] = useState<Record<string, TailoredReceiptInsurer | ''>>({});
   const [savingInsurerStatus, setSavingInsurerStatus] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -422,7 +496,7 @@ export default function NeighborhoodHelpPage() {
     await load();
   };
 
-  const downloadReceipt = async (record: AssistanceRecord) => {
+  const downloadReceipt = async (record: AssistanceRecord, insurer?: TailoredReceiptInsurer) => {
     const linkedDocs = currentDocuments.filter((d) => d.record_id === record.id && d.status === 'available');
     const zip = new JSZip();
     const supportingFiles: { title: string; archive_file: string; mime_type: string }[] = [];
@@ -447,17 +521,31 @@ export default function NeighborhoodHelpPage() {
       duration_minutes: record.duration_minutes,
       recorded_expense_eur: Number(record.expense_amount),
       expense_note: record.expense_note,
+      expense_amount_semantics: 'Actual out-of-pocket expenses only; not helper compensation or the amount paid to the helper.',
       insurer_confirmation: record.insurer_confirmation_status,
+      insurer_confirmation_source: 'user_reported',
       insurer_note: record.insurer_note,
       supporting_files: supportingFiles,
       notice: 'Erfasste Ausgaben sind keine Zusage zur Erstattung. Bestätigung und Erstattungsfähigkeit entscheidet die zuständige Pflegekasse.',
+      ...(insurer === 'tk' ? {
+        tailored_export: {
+          insurer: 'Techniker Krankenkasse (TK)',
+          status: 'preparation_only_not_official_or_approved',
+          source_checked_at: TK_RECEIPT_SOURCE_CHECKED_AT,
+          source_urls: [TK_RECEIPT_GUIDE_URL, TK_RECEIPT_FORM_URL],
+        },
+      } : {}),
     };
     zip.file('nachweis.json', JSON.stringify(manifest, null, 2));
+    if (insurer === 'tk') {
+      zip.file('tk-vorbereitung.json', JSON.stringify(buildTkReceiptChecklist(record), null, 2));
+      zip.file('tk-vorbereitung.html', buildTkReceiptChecklistHtml(record));
+    }
     const blob = await zip.generateAsync({ type: 'blob' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `nachbarschaftshilfe-${record.activity_date}.zip`;
+    anchor.download = `nachbarschaftshilfe-${record.activity_date}${insurer === 'tk' ? '-tk-vorbereitung' : ''}.zip`;
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -810,6 +898,40 @@ export default function NeighborhoodHelpPage() {
                         <Button type="button" variant="outline" size="sm" disabled={docsForRecord.length !== exportableDocs.length} onClick={() => downloadReceipt(record)}><ArrowDownToLine className="mr-2 h-4 w-4" />Belegpaket herunterladen</Button>
                         <Button type="button" variant="ghost" size="sm" onClick={() => printReceipt(record)}><Printer className="mr-2 h-4 w-4" />Drucken</Button>
                       </div>
+                      <details className="mt-4 rounded-xl border border-[#d9dfd7] bg-[#f7f7f2] p-4">
+                        <summary className="cursor-pointer font-semibold">Für eine Pflegekasse vorbereiten (optional)</summary>
+                        <div className="mt-3 space-y-3">
+                          <p className="text-xs leading-5 text-muted-foreground">Derzeit ist nur die TK-Vorbereitung mit offiziellen TK-Quellen abgeglichen. Für andere Pflegekassen bleibt das generische Belegpaket verfügbar.</p>
+                          <div className="space-y-2">
+                            <Label htmlFor={`tailored-insurer-${record.id}`}>Versicherer</Label>
+                            <select
+                              id={`tailored-insurer-${record.id}`}
+                              className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                              value={tailoredInsurerByRecord[record.id] ?? ''}
+                              onChange={(event) => setTailoredInsurerByRecord((current) => ({
+                                ...current,
+                                [record.id]: event.target.value as TailoredReceiptInsurer | '',
+                              }))}
+                            >
+                              <option value="">Kein Versicherer · generisches Paket verwenden</option>
+                              <option value="tk">Techniker Krankenkasse (TK)</option>
+                            </select>
+                          </div>
+                          {tailoredInsurerByRecord[record.id] === 'tk' && (
+                            <div className="space-y-3 text-sm leading-6">
+                              <p>Die TK nennt Datum, Stunden, Aufwandsentschädigung pro Stunde, gezahlten Betrag und beide Unterschriften als Quittungsangaben. Die Plattform hat nur Datum und Dauer; Aufwandsentschädigung, gezahlter Betrag und Unterschriften werden nicht gespeichert. Erfasste Auslagen sind kein Ersatz für die Zahlung an die Nachbarschaftshilfe.</p>
+                              <p className="text-xs text-muted-foreground">Das ZIP ergänzt eine Vorbereitungsliste und Quellenlinks, aber kein offizielles oder von der TK freigegebenes Formular. Für die Abrechnung nutzen Sie den offiziellen TK-Vordruck.</p>
+                              <div className="flex flex-wrap gap-x-4 gap-y-1">
+                                <a className="font-semibold text-[#315e49] underline underline-offset-4" href={TK_RECEIPT_GUIDE_URL} target="_blank" rel="noreferrer">TK-Quittungshinweise</a>
+                                <a className="font-semibold text-[#315e49] underline underline-offset-4" href={TK_RECEIPT_FORM_URL} target="_blank" rel="noreferrer">Offizieller TK-Vordruck</a>
+                              </div>
+                              <Button type="button" variant="outline" size="sm" disabled={docsForRecord.length !== exportableDocs.length} onClick={() => downloadReceipt(record, 'tk')}>
+                                <ArrowDownToLine className="mr-2 h-4 w-4" />TK-Vorbereitung herunterladen
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </details>
                     </article>;
                   })}
                 </div>}

@@ -108,10 +108,31 @@ test('completed-help export includes supporting files and no reimbursement guara
   assert.match(page, /Erfasste Auslagen/);
   assert.match(page, /keine Zusage zur Erstattung/);
   assert.match(page, /zip\.file\(archiveFile, data\)/);
-  assert.match(page, /nachbarschaftshilfe-\$\{record\.activity_date\}\.zip/);
+  assert.ok(page.includes("anchor.download = `nachbarschaftshilfe-${record.activity_date}${insurer === 'tk' ? '-tk-vorbereitung' : ''}.zip`;"));
   assert.match(page, /Keine Anbieterbuchung, keine Rechnung/);
   assert.match(page, /Die Plattform übermittelt diese Angaben nicht/);
   assert.match(page, /disabled=\{currentRecords\.length > 0\}/);
   assert.match(types, /export type NeighborhoodAssistanceRecord/);
   assert.match(types, /export type NeighborhoodAssistanceRule/);
+});
+
+test('optional TK preparation export uses verified sources and does not invent missing payment data', () => {
+  assert.match(page, /Für eine Pflegekasse vorbereiten \(optional\)/);
+  assert.match(page, /value=\{tailoredInsurerByRecord\[record\.id\] \?\? ''\}/);
+  assert.match(page, /Techniker Krankenkasse \(TK\)/);
+  assert.match(page, /TK_RECEIPT_GUIDE_URL/);
+  assert.match(page, /TK_RECEIPT_FORM_URL/);
+  assert.match(page, /source_checked_at: TK_RECEIPT_SOURCE_CHECKED_AT/);
+  assert.match(page, /allowance_per_hour_eur/);
+  assert.match(page, /amount_paid_eur/);
+  assert.match(page, /recipient_signature/);
+  assert.match(page, /helper_signature/);
+  assert.match(page, /recorded_out_of_pocket_expenses_eur/);
+  assert.match(page, /not helper compensation or the amount paid to the helper/);
+  assert.match(page, /insurer_confirmation_source: 'user_reported'/);
+  assert.match(page, /export_type: 'preparation_only_not_official_or_approved'/);
+  assert.match(page, /nicht die Aufwandsentschädigung oder der gezahlte Betrag an die Nachbarschaftshilfe/);
+  assert.match(page, /zip\.file\('tk-vorbereitung\.json'/);
+  assert.match(page, /zip\.file\('tk-vorbereitung\.html'/);
+  assert.match(page, /Für andere Pflegekassen bleibt das generische Belegpaket verfügbar/);
 });
